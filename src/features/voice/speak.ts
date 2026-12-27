@@ -2,11 +2,24 @@
  * Reading answers out loud. On the computer that runs the Home Box, answers can use its natural voice (Kokoro);
  * everywhere else the best voice the device has.
  */
+import { cacheGet, cacheSet } from '../../lib/cache'
+import { getSetting, setSetting } from '../../lib/settings'
+
 const NATURAL_URL = 'http://localhost:10211/speak'
 const FLAG = 'fsc_natural_voice'
 
 export const naturalVoiceOn = () => { try { return localStorage.getItem(FLAG) === 'on' } catch { return false } }
 export function setNaturalVoice(on: boolean) { try { if (on) localStorage.setItem(FLAG, 'on'); else localStorage.removeItem(FLAG) } catch { /* ignore */ } }
+
+/** The family's chosen natural voice; one choice for every screen. */
+export const NATURAL_VOICES = [
+  { id: 'bf_emma', name: 'Emma' }, { id: 'af_heart', name: 'Heart' }, { id: 'bf_isabella', name: 'Isabella' },
+  { id: 'bm_george', name: 'George' }, { id: 'bm_fable', name: 'Fable' },
+]
+const VOICE_SETTING = 'natural_voice'
+export const familyVoice = () => cacheGet<string>(`setting:${VOICE_SETTING}`) ?? 'bf_emma'
+export const refreshFamilyVoice = () => getSetting<string>(VOICE_SETTING, 'bf_emma')
+export async function setFamilyVoice(id: string) { cacheSet(`setting:${VOICE_SETTING}`, id); await setSetting(VOICE_SETTING, id) }
 
 let playing: HTMLAudioElement | null = null
 let turn = 0
@@ -46,7 +59,7 @@ function speakWithDevice(text: string): Promise<void> {
 }
 
 async function fetchSpeech(text: string): Promise<string> {
-  const r = await fetch(NATURAL_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: AbortSignal.timeout(20000) })
+  const r = await fetch(NATURAL_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice: familyVoice() }), signal: AbortSignal.timeout(20000) })
   if (!r.ok) throw new Error(`voice ${r.status}`)
   return URL.createObjectURL(await r.blob())
 }

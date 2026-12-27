@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Mic, Trash2 } from 'lucide-react'
 import { setWakeWord, wakeWordOn } from './wake'
-import { naturalVoiceOn, setNaturalVoice, tryNaturalVoice } from './speak'
+import { familyVoice, NATURAL_VOICES, naturalVoiceOn, refreshFamilyVoice, setFamilyVoice, setNaturalVoice, tryNaturalVoice } from './speak'
 import { supabase } from '../../lib/supabase'
 import { useTable } from '../../lib/useTable'
 import haPackage from '../../../public/home-box/config/packages/family_calendar.yaml?raw'
@@ -74,6 +74,13 @@ export function VoiceSettings() {
   const [naturalFailed, setNaturalFailed] = useState(false)
   const [trying, setTrying] = useState(false)
   const [wake, setWake] = useState(wakeWordOn)
+  const [voice, setVoice] = useState(familyVoice)
+  useEffect(() => { void refreshFamilyVoice().then(setVoice) }, [])
+  async function pickVoice(id: string) {
+    setVoice(id)
+    await setFamilyVoice(id)
+    if (natural) await tryNaturalVoice() // hear it straight away on the Home Box computer
+  }
   async function toggleNatural() {
     setNaturalFailed(false)
     if (natural) { setNaturalVoice(false); setNatural(false); return }
@@ -155,6 +162,12 @@ export function VoiceSettings() {
               <span className="font-bold text-muted">{natural ? 'Answers on this screen use the Home Box voice.' : naturalFailed ? "The natural voice didn't answer. Use this on the computer that runs the Home Box, update the Home Box with the command below, and allow local network access if the browser asks." : 'On the computer that runs the Home Box, answers can use its natural voice instead of the basic one.'}</span>
             </div>
             <button type="button" disabled={trying} onClick={() => void toggleNatural()} className="rounded-full border-2 border-line bg-white px-5 py-2.5 font-extrabold text-ink-2 disabled:opacity-50">{trying ? 'Trying it…' : natural ? 'Turn off' : 'Use it on this screen'}</button>
+            <div role="group" aria-label="Which voice" className="flex basis-full flex-wrap gap-2">
+              {NATURAL_VOICES.map((v) => (
+                <button key={v.id} type="button" aria-pressed={voice === v.id} onClick={() => void pickVoice(v.id)}
+                  className={`rounded-full border-2 px-4 py-2 font-extrabold ${voice === v.id ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-2'}`}>{v.name}</button>
+              ))}
+            </div>
           </div>
         )}
         {boxReport?.ok && (
