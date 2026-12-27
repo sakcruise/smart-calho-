@@ -378,11 +378,14 @@ async def main() -> None:
     wait_for_home_assistant()
     short = onboard()
     token = await get_long_lived_token(short)
-    ws = await connect(token)
     if short:
+        ws = await connect(token)
         await set_location(ws)
+        await ws.conn.close()
     add_engines(token)
     await asyncio.sleep(3)  # let the new engines register
+    # Connect only now: waiting for an engine can take minutes, and an idle connection would be dropped.
+    ws = await connect(token)
     engines = await make_pipeline(ws)
     await ws.conn.close()
     pair(token)
