@@ -1,4 +1,4 @@
-import { supabase } from '../../lib/supabase'
+import { SignOut } from './SignOut'
 import type { FamilyMember } from '../../lib/types'
 import { FamilyEditor } from './FamilyEditor'
 import { TaskEditor } from '../tasks/TaskEditor'
@@ -16,8 +16,7 @@ export function Parents({ members, familyName, onSettingsChanged }: { members: F
     <div className="flex flex-col gap-8 p-4 lg:gap-10 lg:p-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-black lg:text-4xl">{familyName || 'Your family'}</h1>
-        <button type="button" onClick={() => void supabase?.auth.signOut()}
-          className="rounded-full border-2 border-line bg-white px-4 py-2 text-sm font-extrabold text-ink-2 lg:px-5 lg:py-2.5 lg:text-base">Sign out of this screen</button>
+        <SignOut />
       </div>
 
       <FamilyEditor members={members} />

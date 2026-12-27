@@ -23,7 +23,7 @@ export function NewPassword({ onDone }: { onDone: () => void }) {
   const input = 'rounded-2xl border-2 border-line bg-cream px-4 py-3 text-lg font-bold'
   return (
     <Shell title="Choose a new password">
-      <form onSubmit={save} className="flex flex-col gap-4">
+      <form data-keep onSubmit={save} className="flex flex-col gap-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-extrabold text-muted">New password (8 characters or more)</span>
           <input id="new-password" type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />

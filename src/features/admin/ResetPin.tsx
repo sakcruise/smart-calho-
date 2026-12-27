@@ -63,7 +63,7 @@ export function ResetPin({ parents, onDone, onCancel }: { parents: FamilyMember[
   const digits = (v: string) => v.replace(/\D/g, '')
   return (
     <Shell title="Forgot PIN">
-      <form onSubmit={save} className="flex flex-col gap-4">
+      <form data-keep onSubmit={save} className="flex flex-col gap-4">
         <p className="font-bold text-muted">Enter your account password, the one you use to sign in to this app, then choose a new PIN (4 to 6 digits) for all parents.</p>
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-extrabold text-muted">Email</span>

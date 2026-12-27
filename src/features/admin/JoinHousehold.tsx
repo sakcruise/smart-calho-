@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
+import { SignOut } from './SignOut'
 
 /** Shown to a signed-in account that isn't in a family yet: start a new family, or join one with a code. */
 export function JoinHousehold({ onJoined }: { onJoined: () => void }) {
@@ -85,7 +86,7 @@ export function JoinHousehold({ onJoined }: { onJoined: () => void }) {
           </form>
         )}
 
-        <button type="button" onClick={() => void supabase?.auth.signOut()} className="font-bold text-muted underline-offset-4 hover:underline">Sign out</button>
+        <SignOut />
       </div>
     </div>
   )

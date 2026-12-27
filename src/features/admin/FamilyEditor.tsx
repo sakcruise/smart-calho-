@@ -88,7 +88,7 @@ export function FamilyEditor({ members }: { members: FamilyMember[] }) {
       {error && !draft && <p className="rounded-2xl bg-red-50 px-4 py-3 font-bold text-red-800">{error}</p>}
 
       {draft && (
-        <form onSubmit={save} className="flex max-w-2xl flex-col gap-4 rounded-3xl border-[3px] border-amber bg-white p-6">
+        <form data-keep onSubmit={save} className="flex max-w-2xl flex-col gap-4 rounded-3xl border-[3px] border-amber bg-white p-6">
           <h3 className="text-xl font-extrabold">{draft.id ? `Edit ${members.find((m) => m.id === draft.id)?.name ?? ''}` : 'New member'}</h3>
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-extrabold text-muted">Name</span>
@@ -96,19 +96,19 @@ export function FamilyEditor({ members }: { members: FamilyMember[] }) {
               className="rounded-2xl border-2 border-line bg-cream px-4 py-3 text-xl font-bold" />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex flex-col gap-1.5">
+            <label className="flex min-w-0 flex-col gap-1.5">
               <span className="text-sm font-extrabold text-muted">Role</span>
               <select value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}
-                className="rounded-2xl border-2 border-line bg-cream px-4 py-3 text-lg font-bold">
+                className="h-14 w-full min-w-0 rounded-2xl border-2 border-line bg-cream px-3 text-lg font-bold">
                 <option value="kid">Child</option>
                 <option value="parent">Parent</option>
                 <option value="guest">Guest</option>
               </select>
             </label>
-            <label className="flex flex-col gap-1.5">
+            <label className="flex min-w-0 flex-col gap-1.5">
               <span className="text-sm font-extrabold text-muted">Date of birth</span>
               <input type="date" value={draft.birthdate} onChange={(e) => setDraft({ ...draft, birthdate: e.target.value })}
-                className="rounded-2xl border-2 border-line bg-cream px-4 py-3 text-lg font-bold" />
+                className="h-14 w-full min-w-0 rounded-2xl border-2 border-line bg-cream px-3 text-lg font-bold" />
             </label>
           </div>
           <div className="flex flex-wrap gap-2.5">

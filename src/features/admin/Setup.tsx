@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { hashPin } from '../../lib/pin'
 import { setSetting } from '../../lib/settings'
 import { MEMBER_COLOURS, ageFromBirthdate, defaultReadingLevel, type Role } from '../../lib/types'
+import { SignOut } from './SignOut'
 import { Avatar } from '../../components/Avatar'
 
 interface Draft {
@@ -72,14 +73,14 @@ export function Setup({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <div className="flex h-full flex-col bg-ink lg:flex-row">
-      <aside className="flex flex-col justify-between gap-8 p-8 text-cream lg:w-[480px] lg:p-14">
-        <div className="flex flex-col gap-4">
-          <p className="text-sm font-extrabold uppercase tracking-[0.1em] text-amber">Welcome</p>
-          <h1 className="text-4xl font-black leading-tight lg:text-5xl">Let's set up your family hub</h1>
-          <p className="text-lg font-bold text-line">You can change any of this later from the Parents screen.</p>
+    <div data-keep className="flex h-full flex-col overflow-auto bg-ink lg:flex-row lg:overflow-hidden">
+      <aside className="flex shrink-0 flex-col justify-between gap-8 px-5 py-6 text-cream lg:w-[480px] lg:p-14">
+        <div className="flex flex-col gap-1 lg:gap-4">
+          <p className="text-sm font-extrabold uppercase tracking-[0.1em] text-amber">Welcome<span className="lg:hidden"> · Step {step + 1} of {STEPS.length}</span></p>
+          <h1 className="text-2xl font-black leading-tight lg:text-5xl">Let's set up your family hub</h1>
+          <p className="hidden text-lg font-bold text-line lg:block">You can change any of this later from the Parents screen.</p>
         </div>
-        <ol className="flex flex-col gap-4">
+        <ol className="hidden flex-col gap-4 lg:flex">
           {STEPS.map((label, i) => (
             <li key={label} className={`flex items-center gap-4 text-xl font-extrabold ${i === step ? 'text-cream' : 'text-faint'}`}>
               <span className={`flex h-10 w-10 items-center justify-center rounded-full text-base ${i < step ? 'bg-green-600 text-white' : i === step ? 'bg-amber text-ink' : 'border-2 border-faint'}`}>
@@ -89,9 +90,10 @@ export function Setup({ onDone }: { onDone: () => void }) {
             </li>
           ))}
         </ol>
+        {step < 3 && <div className="hidden lg:flex"><SignOut dark /></div>}
       </aside>
 
-      <main className="flex flex-1 flex-col gap-6 overflow-auto bg-cream p-8 lg:rounded-l-[40px] lg:p-14">
+      <main className="flex flex-1 shrink-0 flex-col gap-6 rounded-t-[28px] bg-cream px-5 py-7 lg:shrink lg:overflow-auto lg:rounded-t-none lg:rounded-l-[40px] lg:p-14">
         {step === 0 && (
           <>
             <h2 className="text-3xl font-black">What's your family called?</h2>
@@ -111,7 +113,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
               <h2 className="text-3xl font-black">Who's in the family?</h2>
               <p className="font-bold text-muted">Age sets how each person's task board looks</p>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {members.map((m, i) => {
                 const age = ageFromBirthdate(m.birthdate || null)
                 return (
@@ -128,7 +130,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
                   </div>
                 )
               })}
-              <form onSubmit={addMember} className="flex flex-col gap-4 rounded-3xl border-[3px] border-amber bg-white p-6">
+              <form onSubmit={addMember} className="flex min-w-0 flex-col gap-4 rounded-3xl border-[3px] border-amber bg-white p-6">
                 <h3 className="text-xl font-extrabold">New member</h3>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-sm font-extrabold text-muted">Name</span>
@@ -136,19 +138,19 @@ export function Setup({ onDone }: { onDone: () => void }) {
                     className="rounded-2xl border-2 border-line bg-cream px-4 py-3 text-xl font-bold" />
                 </label>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="flex flex-col gap-1.5">
+                  <label className="flex min-w-0 flex-col gap-1.5">
                     <span className="text-sm font-extrabold text-muted">Role</span>
                     <select id="m-role" value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}
-                      className="rounded-2xl border-2 border-line bg-cream px-4 py-3 text-lg font-bold">
+                      className="h-14 w-full min-w-0 rounded-2xl border-2 border-line bg-cream px-3 text-lg font-bold">
                       <option value="kid">Child</option>
                       <option value="parent">Parent</option>
                       <option value="guest">Guest</option>
                     </select>
                   </label>
-                  <label className="flex flex-col gap-1.5">
+                  <label className="flex min-w-0 flex-col gap-1.5">
                     <span className="text-sm font-extrabold text-muted">Date of birth</span>
                     <input id="m-dob" type="date" value={draft.birthdate} onChange={(e) => setDraft({ ...draft, birthdate: e.target.value })}
-                      className="rounded-2xl border-2 border-line bg-cream px-4 py-3 text-lg font-bold" />
+                      className="h-14 w-full min-w-0 rounded-2xl border-2 border-line bg-cream px-3 text-lg font-bold" />
                   </label>
                 </div>
                 <div className="flex flex-col gap-2">
@@ -218,6 +220,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
             </div>
           </>
         )}
+        {step < 3 && <div className="flex justify-center pt-4 lg:hidden"><SignOut /></div>}
       </main>
     </div>
   )

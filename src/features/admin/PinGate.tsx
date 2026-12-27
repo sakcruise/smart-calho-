@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { verifyPin } from '../../lib/pin'
 import type { FamilyMember } from '../../lib/types'
+import { SignOut } from './SignOut'
 import { ResetPin } from './ResetPin'
 
 /**
@@ -59,7 +60,8 @@ export function PinGate({ parents, onUnlock, onCancel }: { parents: FamilyMember
   if (resetting) return <ResetPin parents={parents} onDone={onUnlock} onCancel={() => { setResetting(false); setWrong(false); set('') }} />
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-6 bg-ink p-6 text-cream">
+    <div className="h-full overflow-auto bg-ink text-cream">
+      <div className="flex min-h-full flex-col items-center justify-center gap-4 p-6 lg:gap-6">
       <h1 className="text-3xl font-black">Parents only</h1>
       <p className="font-bold text-line">{ready ? 'Enter the parent PIN (tap or type it)' : 'Loading the family…'}</p>
       <div className="flex gap-3" aria-live="polite" aria-label={`${pin.length} digits entered`}>
@@ -80,6 +82,8 @@ export function PinGate({ parents, onUnlock, onCancel }: { parents: FamilyMember
       </div>
       <button type="button" onClick={() => setResetting(true)} className="mt-2 rounded-full border-2 border-white/30 px-6 py-2.5 font-extrabold text-cream">Forgot PIN?</button>
       <button type="button" onClick={onCancel} className=" font-extrabold text-line underline-offset-4 hover:underline">Back</button>
+      <SignOut dark />
+      </div>
     </div>
   )
 }
