@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { householdId } from '../../lib/household'
 import { todayKey, type FamilyMember, type Reward, type StarEntry, type Task, type TaskCompletion } from '../../lib/types'
+import { getSetting } from '../../lib/settings'
+import { NO_HOLIDAYS, type Holidays } from '../tasks/schedule'
 import { streaks } from './streaks'
 
 export interface Badge { id: string; label: string; detail: string; earned: boolean }
@@ -36,6 +38,7 @@ export function useRewards(members: FamilyMember[]) {
   const [rewards, setRewards] = useState<Reward[]>([])
   const [ledger, setLedger] = useState<StarEntry[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
+  const [holidays, setHolidays] = useState<Holidays>(NO_HOLIDAYS)
   const [completions, setCompletions] = useState<TaskCompletion[]>([])
 
   const loadRewards = useCallback(async () => {
@@ -52,6 +55,7 @@ export function useRewards(members: FamilyMember[]) {
       supabase!.from('tasks').select('*'),
       supabase!.from('task_completions').select('*').gte('date', todayKey(since)),
     ])
+    setHolidays(await getSetting<Holidays>('school_holidays', NO_HOLIDAYS))
     setTasks((t as Task[]) ?? [])
     setCompletions((c as TaskCompletion[]) ?? [])
   }, [])
@@ -65,6 +69,7 @@ export function useRewards(members: FamilyMember[]) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rewards' }, () => void loadRewards())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'star_ledger' }, () => void loadLedger())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'task_completions' }, () => void loadHistory())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => void loadHistory())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => void loadHistory())
       .subscribe()
     return () => { void client.removeChannel(channel) }
@@ -81,7 +86,7 @@ export function useRewards(members: FamilyMember[]) {
       const claimedGoals = theirs.filter((r) => !r.is_surprise && r.claimed_at)
       const surprises = theirs.filter((r) => r.is_surprise)
       const locked = surprises.filter((r) => !r.unlocked_at && lifetime < r.star_target).sort((a, b) => a.star_target - b.star_target)
-      const s = streaks(tasks, completions, m.id)
+      const s = streaks(tasks, completions, m.id, 90, new Date(), false, holidays)
       out[m.id] = {
         balance, lifetime, goal, goalReady: !!goal && balance >= goal.star_target,
         nextSurpriseAt: locked[0]?.star_target ?? null,
@@ -94,7 +99,7 @@ export function useRewards(members: FamilyMember[]) {
       }
     }
     return out
-  }, [members, ledger, rewards, tasks, completions])
+  }, [members, ledger, rewards, tasks, completions, holidays])
 
   // Mark surprises unlocked the moment their milestone is reached (idempotent across screens)
   useEffect(() => {

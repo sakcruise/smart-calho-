@@ -4,7 +4,7 @@ import type { FamilyMember } from '../../lib/types'
 import { Avatar } from '../../components/Avatar'
 import { useReminders } from '../reminders/useReminders'
 import { fireAt, formatDue } from '../reminders/logic'
-import { isScheduled, useTasks } from '../tasks/useTasks'
+import { useTasks } from '../tasks/useTasks'
 import { useEvents } from '../calendar/useEvents'
 import { addDays, fmtTime, occurrences, sameDay, startOfDay } from '../calendar/dates'
 import { useMemo } from 'react'
@@ -46,7 +46,7 @@ export function Home({ members, familyName, location, onOpenTasks, photosOn, onT
   const board = useTasks()
 
   const progress = (kid: FamilyMember) => {
-    const list = board.tasks.filter((t) => isScheduled(t, 'all') && !t.all_members && t.assignee_ids.includes(kid.id))
+    const list = board.todays.filter((t) => !t.all_members && t.assignee_ids.includes(kid.id))
     const done = list.filter((t) => board.completionFor(t.id, kid.id)).length
     return { done, total: list.length }
   }

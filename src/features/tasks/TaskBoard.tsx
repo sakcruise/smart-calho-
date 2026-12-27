@@ -8,8 +8,9 @@ import { SurpriseReveal } from '../rewards/SurpriseReveal'
 import type { FamilyMember, Task, TaskCompletion } from '../../lib/types'
 import { Avatar } from '../../components/Avatar'
 import { TaskIcon } from './icons'
+import { holidayOn } from './schedule'
 import { Celebration, cheer, type CelebrationInfo } from './Celebration'
-import { ROUTINES, assigneesOf, currentRoutine, isScheduled, useTasks, type Routine } from './useTasks'
+import { ROUTINES, assigneesOf, currentRoutine, inRoutine, useTasks, type Routine } from './useTasks'
 
 type Picker =
   | { kind: 'who'; task: Task; choices: FamilyMember[] }
@@ -42,12 +43,12 @@ export function TaskBoard({ members, onGoToParents }: { members: FamilyMember[];
 
   const kids = members.filter((m) => m.role === 'kid')
   const parents = members.filter((m) => m.role === 'parent')
-  const scheduled = board.tasks.filter((t) => isScheduled(t, routine))
+  const scheduled = board.todays.filter((t) => inRoutine(t, routine))
   const shared = scheduled.filter((t) => t.all_members)
   const parentTasks = scheduled.filter((t) => !t.all_members && t.assignee_ids.some((id) => parents.some((p) => p.id === id)))
   const tasksFor = (m: FamilyMember) => scheduled.filter((t) => !t.all_members && t.assignee_ids.includes(m.id))
 
-  const counts = useMemo(() => Object.fromEntries(ROUTINES.map((r) => [r.id, board.tasks.filter((t) => isScheduled(t, r.id)).length])), [board.tasks])
+  const counts = useMemo(() => Object.fromEntries(ROUTINES.map((r) => [r.id, board.todays.filter((t) => inRoutine(t, r.id)).length])), [board.todays])
 
   async function doComplete(task: Task, member: FamilyMember, from?: DOMRect) {
     setPicker(null)
@@ -77,12 +78,13 @@ export function TaskBoard({ members, onGoToParents }: { members: FamilyMember[];
   }
 
   const columnCount = kids.length + (parentTasks.length || parents.length ? 1 : 0) + (shared.length ? 1 : 0)
+  const holiday = holidayOn(board.day, board.holidays)
   const empty = board.tasks.length === 0
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-4 py-4 lg:gap-4 lg:px-14 lg:py-6">
-        <h1 className="text-3xl font-black lg:text-5xl">{ROUTINES.find((r) => r.id === routine)?.label}</h1>
+        <h1 className="text-3xl font-black lg:text-5xl">{ROUTINES.find((r) => r.id === routine)?.label}{holiday && <span className="ml-3 inline-block rounded-full bg-amber px-3 py-1 align-middle text-sm font-extrabold lg:px-5 lg:py-2 lg:text-xl">{holiday}</span>}</h1>
         <div className="flex w-full items-center gap-2 lg:w-auto lg:gap-3">
         <div className="flex flex-1 gap-2 lg:gap-3" role="tablist" aria-label="Routine">
           {ROUTINES.map((r) => (

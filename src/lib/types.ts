@@ -76,6 +76,13 @@ export interface Task {
   needs_approval: boolean
   active: boolean
   sort_order: number
+  created_at?: string
+  /** always, term (hidden in school holidays) or holidays (only then) */
+  season?: 'always' | 'term' | 'holidays'
+  /** One-off task: only on this date */
+  on_date?: string | null
+  /** Changes for single dates, keyed by date */
+  overrides?: Record<string, { on?: boolean; who?: string[] }> | null
 }
 
 export interface TaskCompletion {

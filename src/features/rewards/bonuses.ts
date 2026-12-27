@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import { getSetting } from '../../lib/settings'
 import { todayKey, type Task, type TaskCompletion } from '../../lib/types'
+import { NO_HOLIDAYS, type Holidays } from '../tasks/schedule'
 import { ROUTINE_NAMES, personalTasksOn, streaks } from './streaks'
 
 interface StarRules { routine_bonus: number; streak_days: number; streak_bonus: number }
@@ -15,6 +16,7 @@ export async function syncBonuses(memberId: string, date = todayKey()) {
   const { data: member } = await supabase.from('family_members').select('role').eq('id', memberId).maybeSingle()
   if (!member || (member as { role: string }).role !== 'kid') return // bonuses are for children
   const rules = { ...DEFAULT_RULES, ...(await getSetting<Partial<StarRules>>('star_rules', {})) }
+  const holidays = await getSetting<Holidays>('school_holidays', NO_HOLIDAYS)
   const since = new Date(); since.setDate(since.getDate() - 90)
   const [{ data: taskRows }, { data: compRows }] = await Promise.all([
     supabase.from('tasks').select('*').eq('active', true),
@@ -31,14 +33,14 @@ export async function syncBonuses(memberId: string, date = todayKey()) {
 
   for (const w of ['morning', 'afternoon', 'evening'] as const) {
     const key = `${memberId}:${date}:routine:${w}`
-    const list = personalTasksOn(tasks, memberId, day).filter((t) => t.time_window === w)
+    const list = personalTasksOn(tasks, memberId, date, holidays).filter((t) => t.time_window === w)
     if (list.length > 0 && list.every((t) => doneIds.has(t.id)) && rules.routine_bonus > 0) {
       want.push({ key, delta: rules.routine_bonus, reason: ROUTINE_NAMES[w], source: 'routine_bonus' })
     } else drop.push(key)
   }
 
   const streakKey = `${memberId}:${date}:streak`
-  const s = streaks(tasks, completions, memberId, 90, day, true)
+  const s = streaks(tasks, completions, memberId, 90, day, true, holidays)
   if (s.todayComplete && s.current > 0 && rules.streak_days > 0 && s.current % rules.streak_days === 0 && rules.streak_bonus > 0) {
     want.push({ key: streakKey, delta: rules.streak_bonus, reason: `${s.current}-day streak`, source: 'streak' })
   } else drop.push(streakKey)

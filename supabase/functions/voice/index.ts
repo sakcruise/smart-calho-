@@ -7,6 +7,7 @@ import {
   addDays, clean, dayFrom, listJoin, localDate, localToUtc, matchPerson, matchTask, parseCommand, parseWhen, repeatsOn, speakTime,
   type Person, type TaskLite,
 } from './logic.ts'
+import { NO_HOLIDAYS, tasksOn, type Holidays } from './schedule.ts'
 import { categorise } from './categories.ts'
 import { STARTER_DISHES } from './starter.ts'
 
@@ -196,9 +197,9 @@ Deno.serve(async (req) => {
     const whoSaid = /^(i|me|we|i have|ive)$/i.test(str(body.who, 40)) ? '' : str(body.who, 40)
     const who = matchPerson(whoSaid, people)
     if (!who) return fail(whoSaid ? `I don't know who ${whoSaid} is.` : 'Who finished it? Say the name, like "Ava brushed her teeth".')
-    const dow = new Date(`${today}T12:00:00Z`).getUTCDay()
-    const { data: taskRows } = await admin.from('tasks').select('id, title, assignee_ids, all_members, days_of_week, active, stars, needs_approval').eq('household_id', hh).eq('active', true)
-    const theirs = ((taskRows ?? []) as TaskLite[]).filter((t) => t.days_of_week.includes(dow) && (t.all_members || t.assignee_ids.includes(who.id)))
+    const { data: taskRows } = await admin.from('tasks').select('id, title, assignee_ids, all_members, days_of_week, active, stars, needs_approval, season, on_date, overrides').eq('household_id', hh).eq('active', true)
+    const { data: hol } = await admin.from('settings').select('value').eq('household_id', hh).eq('key', 'school_holidays').maybeSingle()
+    const theirs = tasksOn((taskRows ?? []) as TaskLite[], today, (hol?.value as Holidays) ?? NO_HOLIDAYS).filter((t) => (t.all_members || t.assignee_ids.includes(who.id)))
     const task = matchTask(str(body.task, 120), theirs)
     if (!task) return fail(`I couldn't find that in ${who.name}'s tasks for today.`)
     const { data: done } = await admin.from('task_completions').select('id, status').eq('task_id', task.id).eq('member_id', who.id).eq('date', today).maybeSingle()

@@ -2,7 +2,7 @@
 // No database or network here, so it can be tested on its own.
 
 export interface Person { id: string; name: string; role: string }
-export interface TaskLite { id: string; title: string; assignee_ids: string[]; all_members: boolean; days_of_week: number[]; active: boolean; stars: number; needs_approval: boolean }
+export interface TaskLite { id: string; title: string; assignee_ids: string[]; all_members: boolean; days_of_week: number[]; active: boolean; stars: number; needs_approval: boolean; season?: 'always' | 'term' | 'holidays'; on_date?: string | null; overrides?: Record<string, { on?: boolean; who?: string[] }> | null }
 
 const STOP = new Set(['the', 'a', 'an', 'my', 'his', 'her', 'their', 'our', 'your', 'some', 'to', 'of', 'up', 'out', 'off', 'on', 'in', 'and', 'all', 'has', 'have', 'had', 'just', 'already', 'did', 'done', 'finished', 'completed'])
 

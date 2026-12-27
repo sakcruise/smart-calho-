@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { cacheGet, cacheSet } from '../../lib/cache'
 import { syncBonuses } from '../rewards/bonuses'
+import { getSetting } from '../../lib/settings'
+import { NO_HOLIDAYS, tasksOn, type Holidays } from './schedule'
 import { todayKey, type FamilyMember, type Task, type TaskCompletion, type TimeWindow } from '../../lib/types'
 
 export type Routine = Exclude<TimeWindow, 'anytime'>
@@ -17,10 +19,9 @@ export function currentRoutine(d = new Date()): Routine {
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
 }
 
-/** Is this task on today's board for the given routine? "anytime" tasks show in every routine. */
-export function isScheduled(t: Task, routine: Routine | 'all', d = new Date()): boolean {
-  if (!t.active || !t.days_of_week.includes(d.getDay())) return false
-  return routine === 'all' || t.time_window === 'anytime' || t.time_window === routine
+/** Does one of today's tasks belong to this routine? "anytime" tasks show in every routine. */
+export function inRoutine(t: Task, routine: Routine): boolean {
+  return t.time_window === 'anytime' || t.time_window === routine
 }
 
 /** Members this task belongs to: its assignees, or everyone when all_members is set. */
@@ -36,6 +37,7 @@ export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>(() => cacheGet<Task[]>('tasks') ?? [])
   const [completions, setCompletions] = useState<TaskCompletion[]>(() => cacheGet<TaskCompletion[]>(`completions:${todayKey()}`) ?? [])
   const [stars, setStars] = useState<Record<string, number>>(() => cacheGet<Record<string, number>>('stars') ?? {})
+  const [holidays, setHolidays] = useState<Holidays>(() => cacheGet<Holidays>('setting:school_holidays') ?? NO_HOLIDAYS)
   const [day, setDay] = useState(todayKey)
 
   // Roll over at midnight
@@ -50,6 +52,8 @@ export function useTasks() {
     if (error) return
     setTasks((data as Task[]) ?? []); cacheSet('tasks', data)
   }, [])
+
+  const loadHolidays = useCallback(async () => { setHolidays(await getSetting<Holidays>('school_holidays', NO_HOLIDAYS)) }, [])
 
   const loadCompletions = useCallback(async () => {
     if (!supabase) return
@@ -71,16 +75,20 @@ export function useTasks() {
   useEffect(() => {
     if (!supabase) return
     const client = supabase
-    void loadTasks(); void loadCompletions(); void loadStars()
+    void loadTasks(); void loadHolidays(); void loadCompletions(); void loadStars()
     const suffix = Math.random().toString(36).slice(2)
     const channel = client
       .channel(`tasks-board:${suffix}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => void loadTasks())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => void loadHolidays())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'task_completions' }, () => void loadCompletions())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'star_ledger' }, () => void loadStars())
       .subscribe()
     return () => { void client.removeChannel(channel) }
-  }, [loadTasks, loadCompletions, loadStars])
+  }, [loadTasks, loadHolidays, loadCompletions, loadStars])
+
+  /** Today's tasks, after holidays, one-off dates and changes for today. */
+  const todays = useMemo(() => tasksOn(tasks, day, holidays), [tasks, day, holidays])
 
   const completionFor = useCallback(
     (taskId: string, memberId: string) => completions.find((c) => c.task_id === taskId && c.member_id === memberId && c.date === day),
@@ -140,5 +148,5 @@ export function useTasks() {
     await supabase.from('task_completions').delete().eq('id', completion.id)
   }
 
-  return { tasks, completions, stars, day, pending, completionFor, sharedCompletion, complete, undo, approve, reject }
+  return { tasks, todays, holidays, setHolidays, completions, stars, day, pending, completionFor, sharedCompletion, complete, undo, approve, reject }
 }
