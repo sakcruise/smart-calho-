@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { verifyPin } from '../../lib/pin'
 import type { FamilyMember } from '../../lib/types'
+import { ResetPin } from './ResetPin'
 
 /**
  * Parent PIN pad. Works by touch or keyboard (digits, Backspace, Enter, Esc).
@@ -10,6 +11,7 @@ export function PinGate({ parents, onUnlock, onCancel }: { parents: FamilyMember
   const [pin, setPin] = useState('')
   const [wrong, setWrong] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const pinRef = useRef('')
   const hashes = parents.map((p) => p.pin_hash).filter(Boolean) as string[]
   const ready = hashes.length > 0
@@ -43,6 +45,7 @@ export function PinGate({ parents, onUnlock, onCancel }: { parents: FamilyMember
 
   // Keyboard support for computers
   useEffect(() => {
+    if (resetting) return // the reset form needs the keyboard
     const onKey = (e: KeyboardEvent) => {
       if (/^[0-9]$/.test(e.key)) { e.preventDefault(); void press(e.key) }
       else if (e.key === 'Backspace') { e.preventDefault(); back() }
@@ -51,7 +54,9 @@ export function PinGate({ parents, onUnlock, onCancel }: { parents: FamilyMember
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [press, back, confirm, onCancel])
+  }, [press, back, confirm, onCancel, resetting])
+
+  if (resetting) return <ResetPin parents={parents} onDone={onUnlock} onCancel={() => { setResetting(false); setWrong(false); set('') }} />
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-6 bg-ink p-6 text-cream">
@@ -73,7 +78,8 @@ export function PinGate({ parents, onUnlock, onCancel }: { parents: FamilyMember
           </button>
         ))}
       </div>
-      <button type="button" onClick={onCancel} className="mt-2 font-extrabold text-line underline-offset-4 hover:underline">Back</button>
+      <button type="button" onClick={() => setResetting(true)} className="mt-2 rounded-full border-2 border-white/30 px-6 py-2.5 font-extrabold text-cream">Forgot PIN?</button>
+      <button type="button" onClick={onCancel} className=" font-extrabold text-line underline-offset-4 hover:underline">Back</button>
     </div>
   )
 }

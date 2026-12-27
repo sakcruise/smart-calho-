@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from './lib/supabase'
+import { openedFromResetEmail, supabase } from './lib/supabase'
 import { getSetting } from './lib/settings'
 import { useMembers } from './lib/useMembers'
 import { SignIn } from './features/admin/SignIn'
+import { NewPassword } from './features/admin/NewPassword'
 import { Setup } from './features/admin/Setup'
 import { PinGate } from './features/admin/PinGate'
 import { Parents } from './features/admin/Parents'
@@ -54,6 +55,7 @@ export default function App() {
     const t = new URLSearchParams(window.location.search).get('tab')
     return (['home', 'week', 'tasks', 'lists', 'meals', 'parents'] as Tab[]).includes(t as Tab) ? (t as Tab) : 'home'
   })
+  const [choosePassword, setChoosePassword] = useState(openedFromResetEmail)
   const [unlocked, setUnlocked] = useState(false)
   const [pinFor, setPinFor] = useState<(() => void) | null>(null)
   const [member, setMember] = useState<boolean | null>(null)
@@ -80,7 +82,7 @@ export default function App() {
   useEffect(() => {
     if (!supabase) { setSession(null); return }
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'SIGNED_OUT') { cacheClear(); setMember(null) } setSession(s) })
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setChoosePassword(true); if (e === 'SIGNED_OUT') { cacheClear(); setMember(null) } setSession(s) })
     return () => sub.subscription.unsubscribe()
   }, [])
 
@@ -169,6 +171,7 @@ export default function App() {
 
   if (session === undefined) return <Splash />
   if (!session) return <SignIn />
+  if (choosePassword) return <NewPassword onDone={() => setChoosePassword(false)} />
   if (member === null) return <Splash />
   if (!member) return <JoinHousehold onJoined={() => { setMember(true); cacheSet('member', true) }} />
   if (setupDone === null) return <Splash />
