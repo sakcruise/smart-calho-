@@ -6,6 +6,8 @@
 set -euo pipefail
 BASE="${HOME_BOX_BASE:-https://smart-calho.vercel.app/home-box}"
 DIR="${HOME_BOX_DIR:-$HOME/home-box}"
+# On Linux, use sudo for Docker until the user has logged out and back in after joining the docker group.
+docker() { if [ "$(uname -s)" != "Linux" ] || command docker info >/dev/null 2>&1; then command docker "$@"; else sudo docker "$@"; fi; }
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 [ -f "$DIR/docker-compose.yml" ] || { say "Set up the Home Box first (Parents → Voice in the app)."; exit 1; }
