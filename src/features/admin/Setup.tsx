@@ -25,7 +25,17 @@ export function Setup({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const hasParent = members.some((m) => m.role === 'parent')
+  // A name typed in the form but not yet added still counts, so it isn't lost on Next.
+  const pending = draft.name.trim() ? [{ ...draft, name: draft.name.trim() }] : []
+  const hasParent = [...members, ...pending].some((m) => m.role === 'parent')
+
+  function next() {
+    if (pending.length) {
+      setMembers([...members, ...pending])
+      setDraft({ name: '', role: 'kid', birthdate: '', colour: MEMBER_COLOURS[(members.length + 1) % MEMBER_COLOURS.length] })
+    }
+    setStep(2)
+  }
   const draftAge = ageFromBirthdate(draft.birthdate || null)
 
   function addMember(e: FormEvent) {
@@ -163,9 +173,10 @@ export function Setup({ onDone }: { onDone: () => void }) {
               </form>
             </div>
             {!hasParent && members.length > 0 && <p className="font-bold text-amber-deep">Add at least one parent before continuing.</p>}
+            <p className="font-bold text-muted">You can add everyone now, or later in Parents → Family.</p>
             <div className="mt-auto flex justify-between">
               <button type="button" onClick={() => setStep(0)} className="rounded-full border-2 border-line bg-white px-7 py-4 text-xl font-extrabold text-ink-2">Back</button>
-              <button type="button" disabled={!hasParent} onClick={() => setStep(2)}
+              <button type="button" disabled={!hasParent} onClick={next}
                 className="rounded-full bg-ink px-9 py-4 text-xl font-extrabold text-white disabled:opacity-40">Next: parent PIN</button>
             </div>
           </>
@@ -201,7 +212,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
         {step === 3 && (
           <>
             <h2 className="text-3xl font-black">{familyName} is ready</h2>
-            <p className="max-w-lg text-lg font-bold text-muted">The home screen shows the clock, date and weather now. Tasks, lists and the calendar arrive in the next sprints; connecting Google and Microsoft calendars comes with the calendar sprint.</p>
+            <p className="max-w-lg text-lg font-bold text-muted">You can add or change children and parents any time in Parents → Family.</p>
             <div className="mt-auto flex justify-end">
               <button type="button" onClick={onDone} className="rounded-full bg-amber px-9 py-4 text-xl font-extrabold text-ink">Go to the home screen</button>
             </div>
