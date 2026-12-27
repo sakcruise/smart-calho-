@@ -11,10 +11,10 @@ export function Clock({ onPhoto = false }: { onPhoto?: boolean }) {
   }, [])
   return (
     <div className={`relative flex flex-col items-start leading-none ${onPhoto ? 'text-white/75 drop-shadow-[0_2px_10px_rgba(0,0,0,0.35)]' : ''}`}>
-      <span className="text-[clamp(4rem,14vw,12rem)] font-extrabold tabular-nums tracking-tight">
+      <span className={`font-extrabold tabular-nums tracking-tight ${onPhoto ? 'text-[clamp(3.5rem,7vw,7.5rem)]' : 'text-[clamp(4rem,14vw,12rem)]'}`}>
         {timeFmt.format(now)}
       </span>
-      <span className={`mt-4 text-[clamp(1.25rem,3vw,2.5rem)] ${onPhoto ? 'font-bold text-white/80' : 'text-muted'}`}>
+      <span className={`${onPhoto ? 'mt-2 text-[clamp(1.1rem,1.7vw,1.9rem)] font-bold text-white/85' : 'mt-4 text-[clamp(1.25rem,3vw,2.5rem)] text-muted'}`}>
         {dateFmt.format(now)}
       </span>
     </div>

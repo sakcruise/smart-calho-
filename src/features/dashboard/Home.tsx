@@ -9,7 +9,7 @@ import { useEvents } from '../calendar/useEvents'
 import { addDays, fmtTime, occurrences, sameDay, startOfDay } from '../calendar/dates'
 import { useMemo } from 'react'
 import { Images, Pause } from 'lucide-react'
-import { PhotoBackdrop, usePhotoUrls } from './PhotoBackdrop'
+import { PhotoBackdrop, usePhotos } from './PhotoBackdrop'
 
 interface Props {
   members: FamilyMember[]
@@ -21,8 +21,8 @@ interface Props {
 }
 
 export function Home({ members, familyName, location, onOpenTasks, photosOn, onTogglePhotos }: Props) {
-  const urls = usePhotoUrls()
-  const showPhotos = photosOn && urls.length > 0
+  const photos = usePhotos()
+  const showPhotos = photosOn && photos.length > 0
   const weather = useWeather(location.lat, location.lon)
   const kids = members.filter((m) => m.role === 'kid')
   const { upcoming } = useReminders()
@@ -53,9 +53,9 @@ export function Home({ members, familyName, location, onOpenTasks, photosOn, onT
 
   return (
     <div className="relative flex min-h-full flex-col lg:h-full lg:min-h-0 lg:flex-row">
-      {/* Photos fill the whole screen; the clock and the calendar float on top */}
-      {showPhotos && <div className="pointer-events-none absolute inset-0 overflow-hidden"><PhotoBackdrop urls={urls} /></div>}
-      <section className={`relative flex min-h-[60vh] flex-col justify-between gap-6 overflow-hidden p-5 pt-16 lg:min-h-0 lg:flex-1 lg:p-16 lg:pt-20 ${showPhotos ? '' : 'bg-sand'}`}>
+      <section className={`relative flex min-h-[60vh] flex-col justify-between gap-6 overflow-hidden p-5 pt-16 lg:min-h-0 lg:flex-1 lg:p-16 lg:pt-20 ${showPhotos ? 'bg-ink lg:p-8 lg:pt-20' : 'bg-sand'}`}>
+        {/* Photos stay on this side, shown whole; Next up keeps its own plain background */}
+        {showPhotos && <div className="pointer-events-none absolute inset-0"><PhotoBackdrop photos={photos} /></div>}
         <div className="absolute inset-x-4 top-3 flex items-center justify-between gap-3 lg:inset-x-6 lg:top-6">
           <button type="button" onClick={onTogglePhotos} aria-pressed={photosOn}
             className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-extrabold lg:px-5 lg:py-2.5 lg:text-lg ${showPhotos ? 'bg-black/35 text-white backdrop-blur' : 'bg-cream text-ink-2'}`}>
@@ -64,7 +64,9 @@ export function Home({ members, familyName, location, onOpenTasks, photosOn, onT
           </button>
           <p className={`truncate text-base font-extrabold lg:text-lg ${showPhotos ? 'text-white drop-shadow' : 'text-faint'}`}>{familyName}</p>
         </div>
-        <Clock onPhoto={showPhotos} />
+        {showPhotos ? <span /> : <Clock />}
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+        {showPhotos && <Clock onPhoto />}
         <div className={`relative flex w-full items-center gap-4 rounded-[24px] px-5 py-4 lg:w-fit lg:gap-6 lg:rounded-[28px] lg:px-8 lg:py-5 ${showPhotos ? 'bg-black/20 text-white backdrop-blur-[3px] ring-1 ring-white/25' : 'bg-cream'}`}>
           <SunIcon />
           <div className="flex min-w-0 flex-col">
@@ -77,39 +79,40 @@ export function Home({ members, familyName, location, onOpenTasks, photosOn, onT
             </span>
           </div>
         </div>
+        </div>
       </section>
 
-      <aside className={`relative flex w-full flex-col gap-7 p-5 lg:w-[520px] lg:shrink-0 lg:gap-9 lg:overflow-hidden lg:p-10 ${showPhotos ? 'bg-gradient-to-l from-black/35 to-transparent' : ''}`}>
+      <aside className="relative flex w-full flex-col gap-7 p-5 lg:w-[520px] lg:shrink-0 lg:gap-9 lg:overflow-hidden lg:p-10">
         <div className="flex flex-col gap-3 lg:gap-4">
-          <h2 className={`text-sm font-extrabold uppercase tracking-[0.08em] lg:text-lg ${showPhotos ? 'text-white drop-shadow' : 'text-faint'}`}>Next up</h2>
-          {next.length === 0 && <div className={`rounded-3xl p-5 font-bold ${showPhotos ? 'bg-black/20 text-white backdrop-blur-[3px] ring-1 ring-white/25' : 'border-2 border-dashed border-line text-faint'}`}>Nothing coming up this week.</div>}
+          <h2 className="text-sm font-extrabold uppercase tracking-[0.08em] lg:text-lg text-faint">Next up</h2>
+          {next.length === 0 && <div className="rounded-3xl p-5 font-bold border-2 border-dashed border-line text-faint">Nothing coming up this week.</div>}
           {next.map((n) => (
-            <div key={n.key} className={`flex items-center gap-4 rounded-3xl px-4 py-3 lg:px-5 lg:py-4 ${showPhotos ? 'bg-black/20 text-white backdrop-blur-[3px] ring-1 ring-white/25' : 'bg-white'}`}>
+            <div key={n.key} className="flex items-center gap-4 rounded-3xl px-4 py-3 lg:px-5 lg:py-4 bg-white">
               <span style={{ background: n.colour }} className="h-12 w-2.5 shrink-0 rounded-md lg:h-14" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className={`truncate text-lg font-extrabold lg:text-2xl ${showPhotos ? 'drop-shadow' : ''}`}>{n.title}</span>
-                <span className={`text-sm font-bold lg:text-base ${showPhotos ? 'text-white/85 drop-shadow' : 'text-muted'}`}>{n.who} · {n.when}</span>
+                <span className="truncate text-lg font-extrabold lg:text-2xl">{n.title}</span>
+                <span className="text-sm font-bold lg:text-base text-muted">{n.who} · {n.when}</span>
               </div>
             </div>
           ))}
         </div>
         <div className="flex flex-col gap-3 lg:gap-4">
-          <h2 className={`text-sm font-extrabold uppercase tracking-[0.08em] lg:text-lg ${showPhotos ? 'text-white drop-shadow' : 'text-faint'}`}>Today's tasks</h2>
+          <h2 className="text-sm font-extrabold uppercase tracking-[0.08em] lg:text-lg text-faint">Today's tasks</h2>
           <div className="grid grid-cols-2 gap-3">
             {kids.map((k) => {
               const { done, total } = progress(k)
               const pct = total ? Math.round((done / total) * 100) : 0
               return (
                 <button key={k.id} type="button" onClick={onOpenTasks} style={{ borderTopColor: k.colour }}
-                  className={`flex flex-col gap-2.5 rounded-3xl border-t-8 p-4 text-left lg:p-5 ${showPhotos ? 'bg-black/20 text-white backdrop-blur-[3px] ring-1 ring-white/25' : 'bg-white'}`}>
+                  className="flex flex-col gap-2.5 rounded-3xl border-t-8 p-4 text-left lg:p-5 bg-white">
                   <div className="flex items-center gap-3">
                     <Avatar name={k.name} colour={k.colour} size={36} />
-                    <span className={`truncate text-xl font-extrabold lg:text-2xl ${showPhotos ? 'drop-shadow' : ''}`}>{k.name}</span>
+                    <span className="truncate text-xl font-extrabold lg:text-2xl">{k.name}</span>
                   </div>
-                  <span className={`text-sm font-bold lg:text-base ${showPhotos ? 'text-white/85 drop-shadow' : 'text-muted'}`}>
+                  <span className="text-sm font-bold lg:text-base text-muted">
                     {total ? `${done} of ${total} done` : 'No tasks today'} · ★ {board.stars[k.id] ?? 0}
                   </span>
-                  <div className={`h-3 rounded-full ${showPhotos ? 'bg-white/30' : 'bg-sand'}`}><div style={{ width: `${pct}%`, background: k.colour }} className="h-full rounded-full transition-all" /></div>
+                  <div className="h-3 rounded-full bg-sand"><div style={{ width: `${pct}%`, background: k.colour }} className="h-full rounded-full transition-all" /></div>
                 </button>
               )
             })}

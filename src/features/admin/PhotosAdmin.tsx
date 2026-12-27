@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { householdId } from '../../lib/household'
 import { useTable } from '../../lib/useTable'
-import { useSignedUrl } from '../rewards/useRewards'
+import { forgetPhoto, loadPhoto, shrink } from '../../lib/photoStore'
 
 interface Photo { id: string; storage_path: string; created_at: string }
 
@@ -20,9 +20,10 @@ export function PhotosAdmin() {
     if (!hh) { setBusy("Couldn't upload: check the internet and try again."); return }
     for (const f of list) {
       setBusy(`Uploading ${done + 1} of ${list.length}…`)
-      const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const small = await shrink(f) // screen size: quicker to upload and to show
+      const ext = small !== f ? 'jpg' : (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
       const path = `${hh}/family/${crypto.randomUUID()}.${ext}`
-      const { error } = await supabase.storage.from('photos').upload(path, f, { contentType: f.type })
+      const { error } = await supabase.storage.from('photos').upload(path, small, { contentType: small.type || f.type, cacheControl: '31536000' })
       if (error) { failed++; continue }
       await supabase.from('photos').insert({ storage_path: path })
       done++
@@ -34,6 +35,7 @@ export function PhotosAdmin() {
     if (!supabase) return
     await supabase.storage.from('photos').remove([p.storage_path])
     await supabase.from('photos').delete().eq('id', p.id)
+    await forgetPhoto(p.storage_path)
   }
 
   return (
@@ -50,7 +52,7 @@ export function PhotosAdmin() {
       </div>
       {busy && <p className="rounded-2xl bg-white px-4 py-3 font-bold">{busy}</p>}
       {photos.length === 0 ? (
-        <p className="rounded-3xl border-2 border-dashed border-line p-5 font-bold text-muted">No photos yet. Add some from your phone; landscape photos fill the wall best.</p>
+        <p className="rounded-3xl border-2 border-dashed border-line p-5 font-bold text-muted">No photos yet. Add some from your phone; each one is shown whole.</p>
       ) : (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {photos.map((p) => <Thumb key={p.id} photo={p} onDelete={() => void remove(p)} />)}
@@ -61,7 +63,12 @@ export function PhotosAdmin() {
 }
 
 function Thumb({ photo, onDelete }: { photo: Photo; onDelete: () => void }) {
-  const url = useSignedUrl(photo.storage_path)
+  const [url, setUrl] = useState<string | null>(null)
+  useEffect(() => {
+    let on = true
+    loadPhoto({ key: photo.storage_path, path: photo.storage_path }).then((p) => { if (on) setUrl(p.url) }).catch(() => undefined)
+    return () => { on = false }
+  }, [photo.storage_path])
   const [confirm, setConfirm] = useState(false)
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-sand">

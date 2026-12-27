@@ -74,7 +74,7 @@ export function JoinHousehold({ onJoined }: { onJoined: () => void }) {
         {mode === 'join' && (
           <form onSubmit={join} className="flex flex-col gap-4">
             <h1 className="text-3xl font-black">Join your family</h1>
-            <p className="font-bold text-muted">Ask a parent to open Parents → Invite a parent on the wall screen, then type the code here.</p>
+            <p className="font-bold text-muted">Ask a parent to open Parents → Family → Invite a parent, then type the code here.</p>
             <label className="flex flex-col gap-1.5">
               <span className="text-sm font-extrabold text-muted">Invite code</span>
               <input id="invite-code" autoFocus value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" spellCheck={false}

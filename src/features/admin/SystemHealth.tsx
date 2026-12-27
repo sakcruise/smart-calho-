@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Download, HardDrive, Monitor, Smartphone } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { useTable } from '../../lib/useTable'
-import { InviteParent } from './InviteParent'
 
 interface Device { id: string; name: string; kind: string; app_version: string | null; last_seen_at: string }
 interface AppError { id: string; device_id: string | null; message: string; created_at: string }
@@ -41,7 +40,6 @@ export function SystemHealth() {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-2xl font-black lg:text-3xl">System health</h2>
-      <InviteParent />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-3xl bg-white p-4 lg:p-5">
           <span className="text-lg font-extrabold">Screens</span>

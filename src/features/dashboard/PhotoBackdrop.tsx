@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../../lib/supabase'
+import { loadPhoto, type PhotoRef, type ReadyPhoto } from '../../lib/photoStore'
 import { useTable } from '../../lib/useTable'
 
 interface Photo { id: string; storage_path: string; created_at: string }
@@ -21,54 +21,60 @@ const SCENIC = [
   '1511884642898-4c92249e20b6', // forest from above
   '1727331000865-b5085a18463b', // sunset over green hills
 ]
-export const SCENIC_URLS = SCENIC.map((id) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1920&q=80`)
+const SCENIC_PHOTOS: PhotoRef[] = SCENIC.map((id) => ({ key: `scenic-${id}`, url: `https://images.unsplash.com/photo-${id}?auto=format&fit=max&w=1920&q=75` }))
+const shuffled = <T,>(xs: T[]) => xs.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x)
 
-/** Family photos (signed URLs, refreshed hourly), topped up with scenic ones when there are only a few. Shuffled once per load. */
-export function usePhotoUrls() {
-  const family = useFamilyPhotoUrls()
-  const scenic = useMemo(() => [...SCENIC_URLS].sort(() => Math.random() - 0.5), [])
-  return useMemo(() => (family.length >= 6 ? family : [...family, ...scenic]), [family, scenic])
-}
-
-function useFamilyPhotoUrls() {
+/** Family photos, topped up with scenic ones when there are only a few. Shuffled once per load. */
+export function usePhotos(): PhotoRef[] {
   const { rows } = useTable<Photo>('photos', 'created_at', false)
-  const [urls, setUrls] = useState<string[]>([])
-  const paths = useMemo(() => rows.map((r) => r.storage_path).sort(() => Math.random() - 0.5), [rows])
-  useEffect(() => {
-    if (!supabase || paths.length === 0) { setUrls([]); return }
-    let cancelled = false
-    const load = async () => {
-      const { data } = await supabase!.storage.from('photos').createSignedUrls(paths, 3600)
-      if (!cancelled) setUrls((data ?? []).map((d) => d.signedUrl).filter(Boolean) as string[])
-    }
-    void load()
-    const id = setInterval(() => void load(), 50 * 60 * 1000)
-    return () => { cancelled = true; clearInterval(id) }
-  }, [paths])
-  return urls
+  const scenic = useMemo(() => shuffled(SCENIC_PHOTOS), [])
+  const paths = rows.map((r) => r.storage_path).join('|')
+  return useMemo(() => {
+    const family = shuffled(paths ? paths.split('|').map((path) => ({ key: path, path })) : [])
+    return family.length >= 6 ? family : [...family, ...scenic]
+  }, [paths, scenic])
 }
 
-/** Family photos filling their container, a new one every 30 seconds with a slow pan and zoom. */
-export function PhotoBackdrop({ urls }: { urls: string[] }) {
-  const [index, setIndex] = useState(0)
+/**
+ * One photo at a time, shown whole and never cropped; a soft, stretched copy fills the space around it.
+ * Only the next photo is fetched ahead, so the first one appears quickly.
+ */
+export function PhotoBackdrop({ photos }: { photos: PhotoRef[] }) {
+  const [shown, setShown] = useState<(ReadyPhoto & { n: number })[]>([])
   useEffect(() => {
-    if (urls.length < 2) return
-    const id = setInterval(() => setIndex((i) => (i + 1) % urls.length), PHOTO_SECONDS * 1000)
-    return () => clearInterval(id)
-  }, [urls.length])
+    let stop = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let n = 0
+    const step = async (i: number, misses: number) => {
+      const ref = photos[i % photos.length]
+      if (!ref) return
+      let ready: ReadyPhoto | null = null
+      try { ready = await loadPhoto(ref) } catch { /* skip a photo that won't load */ }
+      if (stop) return
+      if (!ready) { timer = setTimeout(() => void step(i + 1, misses + 1), misses < photos.length ? 200 : 60_000); return }
+      const now = ready
+      n++
+      const id = n
+      setShown((s) => [...s.slice(-1), { ...now, n: id }]) // keep the last one underneath while the new one fades in
+      if (photos.length < 2) return
+      void loadPhoto(photos[(i + 1) % photos.length]).catch(() => undefined)
+      timer = setTimeout(() => void step(i + 1, 0), PHOTO_SECONDS * 1000)
+    }
+    void step(0, 0)
+    return () => { stop = true; clearTimeout(timer) }
+  }, [photos])
 
   return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden">
-      <style>{`
-        @keyframes fsc-kb-a { from { transform: scale(1.02) translate(0,0) } to { transform: scale(1.14) translate(-2.5%, -1.5%) } }
-        @keyframes fsc-kb-b { from { transform: scale(1.14) translate(2%, 1%) } to { transform: scale(1.02) translate(0,0) } }
-        @media (prefers-reduced-motion: reduce) { .fsc-kb { animation: none !important } }
-      `}</style>
-      {urls.map((u, i) => (
-        <img key={u} src={u} alt="" className="fsc-kb absolute inset-0 h-full w-full object-cover transition-opacity duration-[2000ms]"
-          style={{ opacity: i === index ? 1 : 0, animation: i === index ? `${index % 2 ? 'fsc-kb-b' : 'fsc-kb-a'} ${PHOTO_SECONDS + 2}s ease-in-out forwards` : 'none' }} />
+    <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-ink">
+      <style>{`@keyframes fsc-fade { from { opacity: 0 } to { opacity: 1 } } @media (prefers-reduced-motion: reduce) { .fsc-fade { animation: none !important } }`}</style>
+      {shown.map((p) => (
+        <div key={p.n} className="fsc-fade absolute inset-0 bg-ink" style={{ animation: 'fsc-fade 1.2s ease-out' }}>
+          {p.blur && <img src={p.blur} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70" />}
+          <img src={p.url} alt="" data-photo className="absolute inset-0 h-full w-full object-contain" />
+        </div>
       ))}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-black/30" />
+      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/65 to-transparent" />
+      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent" />
     </div>
   )
 }
