@@ -200,7 +200,7 @@ export default function App() {
       <main className="min-h-0 flex-1 overflow-auto">
         {tab === 'lists' && <Lists members={members} activeMember={members.find((m) => m.role === 'parent') ?? null} />}
         {tab === 'home' && <Home members={members} familyName={familyName} location={location} onOpenTasks={() => setTab('tasks')} photosOn={photosOn} onTogglePhotos={togglePhotos} />}
-        {tab === 'tasks' && <TaskBoard members={members} onGoToParents={() => setTab('parents')} />}
+        {tab === 'tasks' && <TaskBoard members={members} onGoToParents={() => setTab('parents')} unlocked={unlocked} requireParent={requireParent} />}
         {tab === 'parents' && <Parents members={members} familyName={familyName} onSettingsChanged={() => setSettingsVersion((v) => v + 1)} />}
         {tab === 'meals' && <Meals />}
         {tab === 'week' && <Calendar members={members} requireParent={requireParent} />}

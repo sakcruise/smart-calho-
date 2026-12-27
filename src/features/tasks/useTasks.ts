@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { cacheGet, cacheSet } from '../../lib/cache'
 import { syncBonuses } from '../rewards/bonuses'
 import { getSetting } from '../../lib/settings'
-import { NO_HOLIDAYS, tasksOn, type Holidays } from './schedule'
+import { NO_HOLIDAYS, shiftKey, tasksOn, type Holidays } from './schedule'
 import { todayKey, type FamilyMember, type Task, type TaskCompletion, type TimeWindow } from '../../lib/types'
 
 export type Routine = Exclude<TimeWindow, 'anytime'>
@@ -31,18 +31,20 @@ export function assigneesOf(t: Task, members: FamilyMember[]): FamilyMember[] {
 
 /**
  * Tasks, today's completions and star totals, all live.
+ * With `yesterday`, the board as it was the day before, to put forgotten ticks right.
  * A completion belongs to one date, so a new day starts with a clean board.
  */
-export function useTasks() {
+export function useTasks(yesterday = false) {
   const [tasks, setTasks] = useState<Task[]>(() => cacheGet<Task[]>('tasks') ?? [])
   const [completions, setCompletions] = useState<TaskCompletion[]>(() => cacheGet<TaskCompletion[]>(`completions:${todayKey()}`) ?? [])
   const [stars, setStars] = useState<Record<string, number>>(() => cacheGet<Record<string, number>>('stars') ?? {})
   const [holidays, setHolidays] = useState<Holidays>(() => cacheGet<Holidays>('setting:school_holidays') ?? NO_HOLIDAYS)
-  const [day, setDay] = useState(todayKey)
+  const [today, setToday] = useState(todayKey)
+  const day = yesterday ? shiftKey(today, -1) : today
 
   // Roll over at midnight
   useEffect(() => {
-    const id = setInterval(() => { const k = todayKey(); setDay((d) => (d === k ? d : k)) }, 30000)
+    const id = setInterval(() => { const k = todayKey(); setToday((d) => (d === k ? d : k)) }, 30000)
     return () => clearInterval(id)
   }, [])
 
@@ -88,7 +90,10 @@ export function useTasks() {
   }, [loadTasks, loadHolidays, loadCompletions, loadStars])
 
   /** Today's tasks, after holidays, one-off dates and changes for today. */
-  const todays = useMemo(() => tasksOn(tasks, day, holidays), [tasks, day, holidays])
+  const todays = useMemo(
+    () => tasksOn(yesterday ? tasks.filter((t) => !t.created_at || todayKey(new Date(t.created_at)) <= day) : tasks, day, holidays),
+    [tasks, day, holidays, yesterday],
+  )
 
   const completionFor = useCallback(
     (taskId: string, memberId: string) => completions.find((c) => c.task_id === taskId && c.member_id === memberId && c.date === day),
@@ -108,10 +113,16 @@ export function useTasks() {
     await supabase.from('star_ledger').insert({ member_id: memberId, date, delta: task.stars, reason: task.title, source: 'task', completion_id: completionId })
   }
 
-  /** Tick a task. Returns 'done' or 'awaiting_approval' so the board can celebrate the right way. */
-  async function complete(task: Task, member: FamilyMember): Promise<'done' | 'awaiting_approval' | null> {
+  /** A change to yesterday can also change a streak that reaches today. */
+  async function recount(memberId: string, date: string) {
+    await syncBonuses(memberId, date)
+    if (date !== today) await syncBonuses(memberId, today)
+  }
+
+  /** Tick a task (`checked`: a grown-up did it, so it needs no approval). Returns 'done' or 'awaiting_approval' so the board can celebrate the right way. */
+  async function complete(task: Task, member: FamilyMember, checked = false): Promise<'done' | 'awaiting_approval' | null> {
     if (!supabase) return null
-    const status = task.needs_approval && member.role === 'kid' ? 'awaiting_approval' : 'done'
+    const status = !checked && task.needs_approval && member.role === 'kid' ? 'awaiting_approval' : 'done'
     const { data, error } = await supabase
       .from('task_completions')
       .insert({ task_id: task.id, member_id: member.id, date: day, status })
@@ -121,7 +132,7 @@ export function useTasks() {
     setCompletions((cs) => [...cs, data as TaskCompletion])
     if (status === 'done') {
       await awardStars((data as TaskCompletion).id, member.id, task, day)
-      void syncBonuses(member.id, day)
+      void recount(member.id, day)
     }
     return status
   }
@@ -132,7 +143,7 @@ export function useTasks() {
     setCompletions((cs) => cs.filter((c) => c.id !== completion.id))
     await supabase.from('star_ledger').delete().eq('completion_id', completion.id)
     await supabase.from('task_completions').delete().eq('id', completion.id)
-    void syncBonuses(completion.member_id, completion.date)
+    void recount(completion.member_id, completion.date)
   }
 
   async function approve(completion: TaskCompletion, approverId: string | null) {
@@ -143,10 +154,18 @@ export function useTasks() {
     void syncBonuses(completion.member_id, completion.date)
   }
 
+  /** Delete a task for good. Its ticks go too; stars already earned stay. */
+  async function remove(id: string) {
+    if (!supabase) return
+    setTasks((ts) => ts.filter((t) => t.id !== id))
+    await supabase.from('tasks').delete().eq('id', id)
+    void loadTasks()
+  }
+
   async function reject(completion: TaskCompletion) {
     if (!supabase) return
     await supabase.from('task_completions').delete().eq('id', completion.id)
   }
 
-  return { tasks, todays, holidays, setHolidays, completions, stars, day, pending, completionFor, sharedCompletion, complete, undo, approve, reject }
+  return { tasks, todays, holidays, setHolidays, completions, stars, day, pending, completionFor, sharedCompletion, complete, undo, approve, reject, recount, remove, reload: loadTasks }
 }
