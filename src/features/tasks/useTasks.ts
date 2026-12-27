@@ -167,5 +167,7 @@ export function useTasks(yesterday = false) {
     await supabase.from('task_completions').delete().eq('id', completion.id)
   }
 
-  return { tasks, todays, holidays, setHolidays, completions, stars, day, pending, completionFor, sharedCompletion, complete, undo, approve, reject, recount, remove, reload: loadTasks }
+  const reload = async () => { await Promise.all([loadTasks(), loadCompletions(), loadStars()]) }
+
+  return { tasks, todays, holidays, setHolidays, completions, stars, day, pending, completionFor, sharedCompletion, complete, undo, approve, reject, recount, remove, reload }
 }

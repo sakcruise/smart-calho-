@@ -10,6 +10,7 @@ import { Avatar } from '../../components/Avatar'
 import { TaskIcon } from './icons'
 import { holidayOn, isOn, usuallyOn } from './schedule'
 import { apply, move, putBack, reorder, takeOff, type Change, type Who } from './changes'
+import { StartFresh } from './StartFresh'
 import { TaskActions, type Held } from './TaskActions'
 import { blank, draftOf, TaskForm, type Draft } from './TaskForm'
 import { useDragTask, type DropSpot } from './useDragTask'
@@ -193,6 +194,7 @@ export function TaskBoard({ members, onGoToParents, unlocked, requireParent }: {
               ))}
             </div>
             <p className="min-w-0 flex-1 basis-60 font-bold text-ink-2">{yesterday ? 'Tap a task to tick or untick it for yesterday. Stars and streaks are put right too.' : 'Tap a task to change it, or drag it to another person or time. On a touch screen, hold it first.'}</p>
+            {editing && <StartFresh day={board.day} onDone={() => void board.reload()} />}
           </div>
           {skipped.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">

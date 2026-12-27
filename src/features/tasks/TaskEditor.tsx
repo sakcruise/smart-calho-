@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import type { FamilyMember, Task } from '../../lib/types'
 import { Avatar } from '../../components/Avatar'
+import { StartFresh } from './StartFresh'
 import { TaskIcon } from './icons'
 import { starterRows } from './starter'
 import { SchoolHolidays } from './SchoolHolidays'
@@ -87,6 +88,7 @@ export function TaskEditor({ members }: { members: FamilyMember[] }) {
           ))}
         </div>
         {board.tasks.length > 0 && <SchoolHolidays holidays={board.holidays} tasks={board.tasks} onSaved={board.setHolidays} />}
+        {board.tasks.length > 0 && <div className="flex flex-wrap items-center gap-3"><StartFresh day={today} onDone={() => void board.reload()} /></div>}
       </section>
 
       {draft && <TaskForm start={draft} members={members} today={today} holidays={board.holidays} taskCount={board.tasks.length} onClose={() => setDraft(null)} />}
