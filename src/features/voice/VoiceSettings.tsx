@@ -77,6 +77,7 @@ export function VoiceSettings() {
   const boxReport = sorted.find((l) => l.intent === 'home_box_ready')
   const [startedAt, setStartedAt] = useState<string | null>(saved ? new Date(saved.at - 60000).toISOString() : null)
   const justFinished = !!(boxReport && startedAt && boxReport.created_at > startedAt)
+  const oldReport = !!boxReport && Date.now() - new Date(boxReport.created_at).getTime() > 24 * 60 * 60 * 1000
   useEffect(() => { if (justFinished) { try { localStorage.removeItem('fsc_homebox_pending') } catch { /* ignore */ } } }, [justFinished])
 
   return (
@@ -97,7 +98,10 @@ export function VoiceSettings() {
               className={`rounded-full px-3 py-1.5 text-sm font-extrabold ${os === o ? 'bg-ink text-white' : 'border-2 border-line text-ink-2'}`}>{o === 'mac' ? 'Mac / Linux' : 'Windows'}</button>
           ))}
         </div>
-        {boxReport && (!ready || justFinished) && (
+        {boxReport && !ready && !justFinished && oldReport && (
+          <p className="rounded-2xl bg-sand p-4 font-bold text-ink-2">A Home Box was last set up on {new Date(boxReport.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}. Is this a different computer? Then it isn't set up here yet: press the button above.</p>
+        )}
+        {boxReport && (justFinished || (!ready && !oldReport)) && (
           <div className={`flex items-start gap-3 rounded-2xl p-4 ${boxReport.ok ? 'bg-green-50 text-green-900' : 'bg-amber/20 text-ink'}`}>
             {boxReport.ok ? <CheckCircle2 className="mt-0.5 shrink-0" aria-hidden="true" /> : <AlertTriangle className="mt-0.5 shrink-0" aria-hidden="true" />}
             <div className="flex flex-col">
