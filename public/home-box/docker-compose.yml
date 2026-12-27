@@ -26,6 +26,18 @@ services:
     volumes:
       - ./data/piper:/data
 
+  kokoro:                        # text → speech, the natural voice (Piper stays as the backup)
+    image: python:3.13-slim
+    restart: unless-stopped
+    ports: ["127.0.0.1:10211:10211"]   # for the family app open on this same computer
+    volumes:
+      - ./data/kokoro:/data
+      - ./setup:/setup:ro
+    environment:
+      NATURAL_VOICE: ${NATURAL_VOICE:-bf_emma}
+      NATURAL_VOICE_SPEED: ${NATURAL_VOICE_SPEED:-1.0}
+    command: sh -c "pip install -q --disable-pip-version-check --root-user-action=ignore kokoro-onnx==0.7.0 wyoming==1.12.0 && python -u /setup/natural_voice.py"
+
   openwakeword:                  # listens for the wake word
     image: rhasspy/wyoming-openwakeword:latest
     restart: unless-stopped
@@ -56,7 +68,7 @@ services:
   setup:                         # runs once: creates the login, connects the voice engines, pairs with your family
     image: python:3.13-slim
     restart: "no"
-    depends_on: [homeassistant, whisper, piper, openwakeword]
+    depends_on: [homeassistant, whisper, piper, kokoro, openwakeword]
     volumes:
       - ./config:/config
       - ./setup:/setup:ro
@@ -65,5 +77,6 @@ services:
       PAIR_CODE: ${PAIR_CODE:-}
       EUFY_SETUP: ${EUFY_SETUP:-}
       EUFY_CODE: ${EUFY_CODE:-}
+      NATURAL_VOICE: ${NATURAL_VOICE:-bf_emma}
       TZ: ${TZ:-Europe/London}
     command: sh -c "pip install -q --disable-pip-version-check --root-user-action=ignore websockets==13.1 && python /setup/setup.py"

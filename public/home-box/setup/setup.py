@@ -29,7 +29,7 @@ EUFY_HOST = os.environ.get("EUFY_HOST", "eufy")
 EUFY_STATE = os.path.join(CONFIG, ".home_box_eufy_flow")
 LOGIN_FILE = os.path.join(CONFIG, "home-box-login.txt")
 SECRETS_FILE = os.path.join(CONFIG, "secrets.yaml")
-ENGINES = [("whisper", 10300), ("piper", 10200), ("openwakeword", 10400)]
+ENGINES = [("whisper", 10300), ("piper", 10200), ("openwakeword", 10400), ("kokoro", 10210)]
 ENGINE_HOSTS = {h: os.environ.get(f"{h.upper()}_HOST", h) for h, _ in ENGINES}
 
 
@@ -185,15 +185,19 @@ async def make_pipeline(ws: WS) -> str:
     states = await ws.call({"type": "get_states"})
     ids = [s["entity_id"] for s in states]
     stt = next((i for i in ids if i.startswith("stt.")), None)
-    tts = next((i for i in ids if i.startswith("tts.") and "piper" in i), None) or next((i for i in ids if i.startswith("tts.")), None)
+    # The natural voice when it's there, otherwise Piper.
+    natural = next((i for i in ids if i.startswith("tts.") and "kokoro" in i), None)
+    tts = natural or next((i for i in ids if i.startswith("tts.") and "piper" in i), None) or next((i for i in ids if i.startswith("tts.")), None)
     wake = next((i for i in ids if i.startswith("wake_word.")), None)
     listing = await ws.call({"type": "assist_pipeline/pipeline/list"})
     existing = next((p for p in listing["pipelines"] if p["name"] == "Family voice"), None)
     voice = os.environ.get("PIPER_VOICE", "en_GB-alba-medium")
+    if natural:
+        voice = os.environ.get("NATURAL_VOICE") or "bf_emma"
     data = {
         "name": "Family voice", "language": "en", "conversation_engine": "conversation.home_assistant", "conversation_language": "en",
         "stt_engine": stt, "stt_language": "en" if stt else None,
-        "tts_engine": tts, "tts_language": "en_GB" if tts else None, "tts_voice": voice if tts else None,
+        "tts_engine": tts, "tts_language": ("en_US" if natural and voice.startswith("a") else "en_GB") if tts else None, "tts_voice": voice if tts else None,
         "wake_word_entity": wake, "wake_word_id": "ok_nabu" if wake else None,
         "prefer_local_intents": False,
     }

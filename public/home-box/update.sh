@@ -7,7 +7,7 @@ DIR="${HOME_BOX_DIR:-$HOME/home-box}"
 # On Linux, use sudo for Docker until the user has logged out and back in after joining the docker group.
 docker() { if [ "$(uname -s)" != "Linux" ] || command docker info >/dev/null 2>&1; then command docker "$@"; else sudo docker "$@"; fi; }
 [ -f "$DIR/docker-compose.yml" ] || { echo "No Home Box found in $DIR. Set it up from Parents → Voice first."; exit 1; }
-for f in docker-compose.yml config/configuration.yaml config/packages/family_calendar.yaml setup/setup.py setup/doorbell_relay.py; do
+for f in docker-compose.yml config/configuration.yaml config/packages/family_calendar.yaml setup/setup.py setup/doorbell_relay.py setup/natural_voice.py; do
   curl -fsSL "$BASE/$f" -o "$DIR/$f"
 done
 cd "$DIR"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Mic, Trash2 } from 'lucide-react'
+import { naturalVoiceOn, setNaturalVoice, tryNaturalVoice } from './speak'
 import { supabase } from '../../lib/supabase'
 import { useTable } from '../../lib/useTable'
 import haPackage from '../../../public/home-box/config/packages/family_calendar.yaml?raw'
@@ -68,6 +69,17 @@ export function VoiceSettings() {
     setNewKey(data as string)
   }
 
+  const [natural, setNatural] = useState(naturalVoiceOn)
+  const [naturalFailed, setNaturalFailed] = useState(false)
+  const [trying, setTrying] = useState(false)
+  async function toggleNatural() {
+    setNaturalFailed(false)
+    if (natural) { setNaturalVoice(false); setNatural(false); return }
+    setTrying(true)
+    const ok = await tryNaturalVoice()
+    setTrying(false); setNatural(ok); setNaturalFailed(!ok)
+  }
+
   async function copy(what: string, text: string) {
     try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(null), 2000) } catch { setCopied(null) }
   }
@@ -113,7 +125,7 @@ export function VoiceSettings() {
         {ready && !justFinished && (
           <div className="flex flex-col gap-1">
             <p className="flex items-center gap-2 font-extrabold text-ink-2"><Loader2 className="animate-spin" size={18} aria-hidden="true" />Waiting for your Home Box… this updates by itself when it's done.</p>
-            <p className="text-sm font-bold text-muted">Nothing happening? Check {os === 'windows' ? 'the setup window' : 'Terminal'}: the command must be pasted and Enter pressed, and Docker Desktop must be open. The first run downloads about 2 GB, so it can take 10–20 minutes before it connects. <button type="button" onClick={() => setReady(null)} className="font-extrabold underline">Start again</button></p>
+            <p className="text-sm font-bold text-muted">Nothing happening? Check {os === 'windows' ? 'the setup window' : 'Terminal'}: the command must be pasted and Enter pressed, and Docker Desktop must be open. The first run downloads about 2.5 GB, so it can take 10–20 minutes before it connects. <button type="button" onClick={() => setReady(null)} className="font-extrabold underline">Start again</button></p>
           </div>
         )}
         {ready && !justFinished && (
@@ -123,7 +135,7 @@ export function VoiceSettings() {
             ) : (
               <p className="text-lg font-extrabold">{copied === 'cmd' ? 'Copied! ' : ''}Open <b>Terminal</b>, paste (⌘V) and press Enter.</p>
             )}
-            <p className="font-bold text-muted">It downloads about 2 GB the first time, then says <b>All set</b>. Open <b>localhost:8123</b>, tap the speech bubble and the mic, and say "what's on tomorrow?"</p>
+            <p className="font-bold text-muted">It downloads about 2.5 GB the first time, then says <b>All set</b>. Open <b>localhost:8123</b>, tap the speech bubble and the mic, and say "what's on tomorrow?"</p>
             {os !== 'windows' && (
               <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2">
                 <code className="min-w-0 flex-1 select-all break-all text-xs font-bold">{ready}</code>
@@ -134,6 +146,15 @@ export function VoiceSettings() {
           </div>
         )}
         {error && <p className="font-bold text-red-700">{error}</p>}
+        {boxReport?.ok && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-line p-4">
+            <div className="flex min-w-0 flex-1 basis-60 flex-col">
+              <span className="text-lg font-black">Natural voice</span>
+              <span className="font-bold text-muted">{natural ? 'Answers on this screen use the Home Box voice.' : naturalFailed ? "The natural voice didn't answer. Use this on the computer that runs the Home Box, update the Home Box with the command below, and allow local network access if the browser asks." : 'On the computer that runs the Home Box, answers can use its natural voice instead of the basic one.'}</span>
+            </div>
+            <button type="button" disabled={trying} onClick={() => void toggleNatural()} className="rounded-full border-2 border-line bg-white px-5 py-2.5 font-extrabold text-ink-2 disabled:opacity-50">{trying ? 'Trying it…' : natural ? 'Turn off' : 'Use it on this screen'}</button>
+          </div>
+        )}
         {boxReport?.ok && (
           <div className="flex flex-col gap-2 rounded-2xl border-2 border-line p-4">
             <span className="text-lg font-black">Eufy doorbell and cameras</span>

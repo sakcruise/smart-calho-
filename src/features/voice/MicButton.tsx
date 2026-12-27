@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Keyboard, Mic, Send, X } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
+import { speak, stopSpeaking } from './speak'
 import { quietVoiceBubble } from './VoiceBubble'
 
 // The browser's own speech recognition (Chrome/Android and Safari/iPhone); not in every browser.
@@ -15,19 +16,6 @@ function makeRecognition(): Recognition | null {
   const w = window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
   const SR = w.SpeechRecognition ?? w.webkitSpeechRecognition
   return SR ? new SR() : null
-}
-
-function say(text: string) {
-  try {
-    const synth = window.speechSynthesis
-    if (!synth) return
-    synth.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.lang = 'en-GB'
-    const voice = synth.getVoices().find((v) => v.lang === 'en-GB')
-    if (voice) u.voice = voice
-    synth.speak(u)
-  } catch { /* no speech on this device */ }
 }
 
 const EXAMPLES = ['Add milk to the shopping list', 'Add dosa for breakfast on Monday', "What's on tomorrow?", 'Ava brushed her teeth', 'Remind me at 5 pm to call Granny', 'How many stars does Ava have?']
@@ -56,7 +44,7 @@ export function MicButton({ examples = EXAMPLES }: { examples?: string[] }) {
     }
     const reply = speech ?? "Sorry, I couldn't reach the family calendar. Check the internet and try again."
     setAnswer({ text: reply, ok: !error }); setPhase('answered')
-    say(reply)
+    speak(reply)
   }
 
   function listen() {
@@ -79,12 +67,12 @@ export function MicButton({ examples = EXAMPLES }: { examples?: string[] }) {
     }
     r.onend = () => { if (final) void send(final); else setPhase((p) => (p === 'listening' ? 'idle' : p)) }
     setHeard(''); setAnswer(null); setPhase('listening')
-    try { window.speechSynthesis?.cancel() } catch { /* ignore */ }
+    stopSpeaking()
     try { r.start() } catch { setPhase('typing') }
   }
 
   function start() { setOpen(true); if (supported) listen(); else setPhase('typing') }
-  function close() { rec.current?.abort(); try { window.speechSynthesis?.cancel() } catch { /* ignore */ } setOpen(false); setPhase('idle'); setHeard(''); setAnswer(null) }
+  function close() { rec.current?.abort(); stopSpeaking(); setOpen(false); setPhase('idle'); setHeard(''); setAnswer(null) }
 
   useEffect(() => () => rec.current?.abort(), [])
 
