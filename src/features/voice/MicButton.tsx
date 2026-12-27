@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Keyboard, Mic, Send, X } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
 import { speak, stopSpeaking } from './speak'
-import { quietVoiceBubble } from './VoiceBubble'
+import { askFamily } from './ask'
+import { pauseWakeWord } from './wake'
 
 // The browser's own speech recognition (Chrome/Android and Safari/iPhone); not in every browser.
 type Recognition = {
@@ -34,17 +34,11 @@ export function MicButton({ examples = EXAMPLES }: { examples?: string[] }) {
 
   async function send(text: string) {
     const t = text.trim()
-    if (!t || !supabase) return
+    if (!t) return
     setHeard(t); setPhase('thinking'); setAnswer(null)
-    quietVoiceBubble()
-    const { data, error } = await supabase.functions.invoke('voice', { body: { text: t } })
-    let speech = (data as { speech?: string } | null)?.speech
-    if (!speech && error) {
-      try { speech = (await (error as { context?: Response }).context?.json())?.speech } catch { /* ignore */ }
-    }
-    const reply = speech ?? "Sorry, I couldn't reach the family calendar. Check the internet and try again."
-    setAnswer({ text: reply, ok: !error }); setPhase('answered')
-    speak(reply)
+    const reply = await askFamily(t)
+    setAnswer(reply); setPhase('answered')
+    void speak(reply.text)
   }
 
   function listen() {
@@ -75,6 +69,7 @@ export function MicButton({ examples = EXAMPLES }: { examples?: string[] }) {
   function close() { rec.current?.abort(); stopSpeaking(); setOpen(false); setPhase('idle'); setHeard(''); setAnswer(null) }
 
   useEffect(() => () => rec.current?.abort(), [])
+  useEffect(() => (open ? pauseWakeWord() : undefined), [open]) // one listener at a time
 
   function submitTyped(e: FormEvent) { e.preventDefault(); const t = typed; setTyped(''); void send(t) }
 

@@ -42,6 +42,17 @@ services:
     image: rhasspy/wyoming-openwakeword:latest
     restart: unless-stopped
 
+  listener:                      # wake word for the family app open on this same computer
+    image: python:3.13-slim
+    restart: unless-stopped
+    depends_on: [openwakeword, whisper]
+    ports: ["127.0.0.1:10212:10212"]
+    volumes:
+      - ./setup:/setup:ro
+    environment:
+      WAKE_WORD: ${WAKE_WORD:-hey_jarvis}
+    command: sh -c "pip install -q --disable-pip-version-check --root-user-action=ignore wyoming==1.12.0 websockets==13.1 pysilero-vad==3.4.1 && python -u /setup/listener.py"
+
   eufy:                          # Eufy doorbell and cameras (only after "Connect Eufy"; logs in with your second Eufy account)
     image: ghcr.io/mega-yfue/ha-eufy-sdk-bridge:latest
     restart: unless-stopped

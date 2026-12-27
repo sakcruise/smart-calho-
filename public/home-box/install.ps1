@@ -23,6 +23,7 @@ Fetch 'config/configuration.yaml'
 Fetch 'config/packages/family_calendar.yaml'
 Fetch 'setup/setup.py'
 Fetch 'setup/natural_voice.py'
+Fetch 'setup/listener.py'
 if (-not (Test-Path (Join-Path $Dir 'config\secrets.yaml'))) { Fetch 'config/secrets.yaml' }
 
 $Code = $env:PAIR_CODE
@@ -35,7 +36,7 @@ if (-not $Code -and $secrets -notmatch 'fam_') {
 Set-Location $Dir
 Say "Starting Home Assistant and the voice engines (the first time downloads about 2 GB, so it can take a while)..."
 docker compose pull
-docker compose up -d homeassistant whisper piper kokoro openwakeword
+docker compose up -d homeassistant whisper piper kokoro openwakeword listener
 $env:PAIR_CODE = $Code
 docker compose run --rm -T setup
 

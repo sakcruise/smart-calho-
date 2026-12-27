@@ -12,6 +12,7 @@ import { Home } from './features/dashboard/Home'
 import { Lists } from './features/lists/Lists'
 import { ReminderBanner } from './features/reminders/Reminders'
 import { VoiceBubble } from './features/voice/VoiceBubble'
+import { WakeWord } from './features/voice/WakeWord'
 import { MicButton } from './features/voice/MicButton'
 import { Meals } from './features/meals/Meals'
 import { DoorbellPopup } from './features/home/DoorbellPopup'
@@ -65,6 +66,7 @@ export default function App() {
   const [photosOn, setPhotosOn] = useState(() => cacheGet<boolean>('home_photos') ?? false)
   const togglePhotos = useCallback(() => setPhotosOn((on) => { cacheSet('home_photos', !on); return !on }), [])
   const [night, setNight] = useState(false)
+  const [quietNow, setQuietNow] = useState(false)
   const lastActivity = useRef(Date.now())
   const [settingsVersion, setSettingsVersion] = useState(0)
   const { members } = useMembers()
@@ -107,6 +109,14 @@ export default function App() {
       if (loc.lat && loc.lon) setLocation({ name: loc.name, lat: loc.lat, lon: loc.lon })
     })()
   }, [session, member, settingsVersion])
+
+  // The wake word doesn't listen in quiet hours
+  useEffect(() => {
+    const check = () => setQuietNow(inQuietHours(new Date(), quiet))
+    check()
+    const id = setInterval(check, 20000)
+    return () => clearInterval(id)
+  }, [quiet])
 
   // Wall only: after a spell untouched, go back Home, lock the parent area and show photos (or the night clock)
   useEffect(() => {
@@ -205,6 +215,7 @@ export default function App() {
         ))}
       </nav>
       {tab !== 'parents' && <MicButton examples={micExamples} />}
+      <WakeWord quiet={quietNow} />
       {idle && night && <IdleScreen onWake={() => { setIdle(false); lastActivity.current = Date.now() }} />}
       {pinFor && (
         <div className="fixed inset-0 z-50">

@@ -30,16 +30,19 @@ export function bestVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice 
 // Some browsers only list voices after being asked once.
 try { window.speechSynthesis?.getVoices() } catch { /* ignore */ }
 
-function speakWithDevice(text: string) {
-  try {
+/** Resolves when it has finished talking. */
+function speakWithDevice(text: string): Promise<void> {
+  return new Promise((resolve) => { try {
     const synth = window.speechSynthesis
-    if (!synth) return
+    if (!synth) { resolve(); return }
     const u = new SpeechSynthesisUtterance(text)
     u.lang = 'en-GB'
     const voice = bestVoice(synth.getVoices())
     if (voice) u.voice = voice
+    u.onend = () => resolve(); u.onerror = () => resolve()
+    setTimeout(resolve, 2000 + text.length * 120) // some browsers never say they finished
     synth.speak(u)
-  } catch { /* no speech on this device */ }
+  } catch { resolve() } })
 }
 
 async function fetchSpeech(text: string): Promise<string> {
@@ -64,9 +67,8 @@ async function speakNaturally(text: string, mine: number) {
   let next: Promise<string> | null = parts.length ? fetchSpeech(parts[0]) : null
   for (let i = 0; i < parts.length; i++) {
     let url: string
-    try { url = await next! } catch (e) {
-      if (mine === turn) speakWithDevice(parts.slice(i).join(' ')) // Home Box stopped: finish with the device's voice
-      if (i === 0) throw e
+    try { url = await next! } catch {
+      if (mine === turn) await speakWithDevice(parts.slice(i).join(' ')) // Home Box stopped: finish with the device's voice
       return
     }
     next = i + 1 < parts.length ? fetchSpeech(parts[i + 1]) : null
@@ -77,10 +79,11 @@ async function speakNaturally(text: string, mine: number) {
   }
 }
 
-export function speak(text: string) {
+/** Says it, and resolves when it has finished (or was stopped). */
+export async function speak(text: string): Promise<void> {
   stopSpeaking()
-  if (naturalVoiceOn()) void speakNaturally(text, turn).catch(() => undefined)
-  else speakWithDevice(text)
+  if (naturalVoiceOn()) await speakNaturally(text, turn).catch(() => undefined)
+  else await speakWithDevice(text)
 }
 
 /** Try the Home Box voice on this computer; keeps it on only if it worked. */

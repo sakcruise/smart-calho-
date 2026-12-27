@@ -37,6 +37,7 @@ fetch config/configuration.yaml
 fetch config/packages/family_calendar.yaml
 fetch setup/setup.py
 fetch setup/natural_voice.py
+fetch setup/listener.py
 [ -f "$DIR/config/secrets.yaml" ] || fetch config/secrets.yaml
 
 CODE="${PAIR_CODE:-}"
@@ -49,7 +50,7 @@ fi
 cd "$DIR"
 say "Starting Home Assistant and the voice engines (the first time downloads about 2.5 GB, so it can take a while)…"
 docker compose pull
-docker compose up -d homeassistant whisper piper kokoro openwakeword
+docker compose up -d homeassistant whisper piper kokoro openwakeword listener
 PAIR_CODE="$CODE" docker compose run --rm -T setup
 
 say "All set!"

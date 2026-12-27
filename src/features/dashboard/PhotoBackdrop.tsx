@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadPhoto, type PhotoRef, type ReadyPhoto } from '../../lib/photoStore'
 import { useTable } from '../../lib/useTable'
 
@@ -37,44 +37,51 @@ export function usePhotos(): PhotoRef[] {
 
 /**
  * One photo at a time, shown whole and never cropped; a soft, stretched copy fills the space around it.
- * Only the next photo is fetched ahead, so the first one appears quickly.
+ * Only the next photo is fetched ahead, so the first one appears quickly. Tap for the next one.
  */
 export function PhotoBackdrop({ photos }: { photos: PhotoRef[] }) {
-  const [shown, setShown] = useState<(ReadyPhoto & { n: number })[]>([])
+  const [shown, setShown] = useState<(ReadyPhoto & { n: number; tapped: boolean })[]>([])
+  const next = useRef<() => void>(() => undefined)
   useEffect(() => {
     let stop = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let n = 0
-    const step = async (i: number, misses: number) => {
+    let at = 0 // the photo showing, or on its way after a tap
+    let run = 0 // a tap overtakes whatever was loading
+    const step = async (i: number, misses: number, tapped = false) => {
+      const mine = ++run
+      clearTimeout(timer)
+      at = i
       const ref = photos[i % photos.length]
       if (!ref) return
       let ready: ReadyPhoto | null = null
       try { ready = await loadPhoto(ref) } catch { /* skip a photo that won't load */ }
-      if (stop) return
-      if (!ready) { timer = setTimeout(() => void step(i + 1, misses + 1), misses < photos.length ? 200 : 60_000); return }
+      if (stop || mine !== run) return
+      if (!ready) { timer = setTimeout(() => void step(i + 1, misses + 1, tapped), misses < photos.length ? 200 : 60_000); return }
       const now = ready
       n++
       const id = n
-      setShown((s) => [...s.slice(-1), { ...now, n: id }]) // keep the last one underneath while the new one fades in
+      setShown((s) => [...s.slice(-1), { ...now, n: id, tapped }]) // keep the last one underneath while the new one fades in
       if (photos.length < 2) return
       void loadPhoto(photos[(i + 1) % photos.length]).catch(() => undefined)
       timer = setTimeout(() => void step(i + 1, 0), PHOTO_SECONDS * 1000)
     }
+    next.current = () => { if (photos.length > 1) void step(at + 1, 0, true) }
     void step(0, 0)
     return () => { stop = true; clearTimeout(timer) }
   }, [photos])
 
   return (
-    <div aria-hidden="true" className="absolute inset-0 overflow-hidden bg-ink">
+    <button type="button" aria-label="Next photo" onClick={() => next.current()} className="absolute inset-0 block h-full w-full cursor-pointer overflow-hidden bg-ink">
       <style>{`@keyframes fsc-fade { from { opacity: 0 } to { opacity: 1 } } @media (prefers-reduced-motion: reduce) { .fsc-fade { animation: none !important } }`}</style>
       {shown.map((p) => (
-        <div key={p.n} className="fsc-fade absolute inset-0 bg-ink" style={{ animation: 'fsc-fade 1.2s ease-out' }}>
+        <span key={p.n} className="fsc-fade absolute inset-0 bg-ink" style={{ animation: `fsc-fade ${p.tapped ? 0.35 : 1.2}s ease-out` }}>
           {p.blur && <img src={p.blur} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70" />}
           <img src={p.url} alt="" data-photo className="absolute inset-0 h-full w-full object-contain" />
-        </div>
+        </span>
       ))}
-      <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/65 to-transparent" />
-      <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent" />
-    </div>
+      <span className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/65 to-transparent" />
+      <span className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/35 to-transparent" />
+    </button>
   )
 }

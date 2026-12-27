@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Mic, Trash2 } from 'lucide-react'
+import { setWakeWord, wakeWordOn } from './wake'
 import { naturalVoiceOn, setNaturalVoice, tryNaturalVoice } from './speak'
 import { supabase } from '../../lib/supabase'
 import { useTable } from '../../lib/useTable'
@@ -72,6 +73,7 @@ export function VoiceSettings() {
   const [natural, setNatural] = useState(naturalVoiceOn)
   const [naturalFailed, setNaturalFailed] = useState(false)
   const [trying, setTrying] = useState(false)
+  const [wake, setWake] = useState(wakeWordOn)
   async function toggleNatural() {
     setNaturalFailed(false)
     if (natural) { setNaturalVoice(false); setNatural(false); return }
@@ -153,6 +155,15 @@ export function VoiceSettings() {
               <span className="font-bold text-muted">{natural ? 'Answers on this screen use the Home Box voice.' : naturalFailed ? "The natural voice didn't answer. Use this on the computer that runs the Home Box, update the Home Box with the command below, and allow local network access if the browser asks." : 'On the computer that runs the Home Box, answers can use its natural voice instead of the basic one.'}</span>
             </div>
             <button type="button" disabled={trying} onClick={() => void toggleNatural()} className="rounded-full border-2 border-line bg-white px-5 py-2.5 font-extrabold text-ink-2 disabled:opacity-50">{trying ? 'Trying it…' : natural ? 'Turn off' : 'Use it on this screen'}</button>
+          </div>
+        )}
+        {boxReport?.ok && (
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-line p-4">
+            <div className="flex min-w-0 flex-1 basis-60 flex-col">
+              <span className="text-lg font-black">"Hey Jarvis"</span>
+              <span className="font-bold text-muted">{wake ? 'This screen listens for "Hey Jarvis". The light at the bottom right shows when, and tapping it turns the microphone off. It never listens in quiet hours.' : 'Talk without touching the screen. For the computer that runs the Home Box, with a microphone or speakerphone plugged in and the Home Box updated (command below). Listening stays on that computer; only the words of a command go to the family app.'}</span>
+            </div>
+            <button type="button" aria-pressed={wake} onClick={() => { setWakeWord(!wake); setWake(!wake) }} className="rounded-full border-2 border-line bg-white px-5 py-2.5 font-extrabold text-ink-2">{wake ? 'Turn off' : 'Listen on this screen'}</button>
           </div>
         )}
         {boxReport?.ok && (

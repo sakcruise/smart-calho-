@@ -17,6 +17,7 @@ say "Updating the Home Box files"
 curl -fsSL "$BASE/docker-compose.yml" -o "$DIR/docker-compose.yml"
 curl -fsSL "$BASE/setup/setup.py" -o "$DIR/setup/setup.py"
 curl -fsSL "$BASE/setup/natural_voice.py" -o "$DIR/setup/natural_voice.py"
+curl -fsSL "$BASE/setup/listener.py" -o "$DIR/setup/listener.py"
 curl -fsSL "$BASE/setup/doorbell_relay.py" -o "$DIR/setup/doorbell_relay.py"
 curl -fsSL "$BASE/config/packages/family_calendar.yaml" -o "$DIR/config/packages/family_calendar.yaml"
 
