@@ -15,6 +15,9 @@ import { TaskActions, type Held } from './TaskActions'
 import { blank, draftOf, TaskForm, type Draft } from './TaskForm'
 import { useDragTask, type DropSpot } from './useDragTask'
 import { Celebration, cheer, type CelebrationInfo } from './Celebration'
+import { cheerFor, streakToCheer, type CheerLevel, type Moment } from './cheers'
+import { getSetting } from '../../lib/settings'
+import { stopSpeaking } from '../voice/speak'
 import { ROUTINES, assigneesOf, currentRoutine, inRoutine, useTasks, type Routine } from './useTasks'
 
 type Picker =
@@ -30,21 +33,25 @@ function tint(hex: string) {
   return TINTS[hex]
 }
 
-export function TaskBoard({ members, onGoToParents, unlocked, requireParent }: { members: FamilyMember[]; onGoToParents: () => void; unlocked: boolean; requireParent: (fn: () => void) => void }) {
+export function TaskBoard({ members, onGoToParents, unlocked, requireParent, quiet = false }: { quiet?: boolean; members: FamilyMember[]; onGoToParents: () => void; unlocked: boolean; requireParent: (fn: () => void) => void }) {
   const [changing, setChanging] = useState(false) // parents can move, add and correct
   const [yesterday, setYesterday] = useState(false)
   const board = useTasks(yesterday)
   const editing = changing && !yesterday
   const [routine, setRoutine] = useState<Routine>(currentRoutine)
   const [picker, setPicker] = useState<Picker | null>(null)
-  const [celebration, setCelebration] = useState<CelebrationInfo | null>(null)
-  const clearCelebration = useCallback(() => setCelebration(null), [])
+  // Celebrations wait their turn. A quick one gives way to the next; a big one is never cut short by a small one.
+  const [party, setParty] = useState<CelebrationInfo[]>([])
+  const clearCelebration = useCallback(() => setParty((q) => q.slice(1)), [])
+  const celebrate = useCallback((c: CelebrationInfo) => setParty((q) => (c.big ? [...q.filter((x) => x.big), c] : q.some((x) => x.big) ? q : [c])), [])
+  const [cheers, setCheers] = useState<CheerLevel>('all')
+  useEffect(() => { void getSetting<CheerLevel>('cheers', 'all').then(setCheers) }, [])
   const rewards = useRewards(members)
   const [starsFor, setStarsFor] = useState<FamilyMember | null>(null)
   const [opening, setOpening] = useState<{ member: FamilyMember; rewardId: string } | null>(null)
   const [muted, setMutedState] = useState(isMuted)
   useEffect(() => {
-    const on = () => setMutedState(isMuted())
+    const on = () => { setMutedState(isMuted()); if (isMuted()) stopSpeaking() }
     window.addEventListener('fsc-mute', on)
     return () => window.removeEventListener('fsc-mute', on)
   }, [])
@@ -58,6 +65,44 @@ export function TaskBoard({ members, onGoToParents, unlocked, requireParent }: {
 
   const counts = useMemo(() => Object.fromEntries(ROUTINES.map((r) => [r.id, board.todays.filter((t) => inRoutine(t, r.id)).length])), [board.todays])
 
+  // ---- cheering children on ----
+  const latest = useRef(board); latest.current = board
+  const justTicked = useRef(new Map<string, number>()) // quick taps can outrun the board's own copy
+  const lastTick = useRef<Record<string, number>>({})
+  const spoken = (moment: Moment) => !quiet && (cheers === 'all' || (cheers === 'big' && moment !== 'tick' && moment !== 'almost'))
+
+  /** What this tick means for the child: just a tick, one to go, the whole list, or the whole day. */
+  function momentOf(kid: FamilyMember): Moment {
+    const b = latest.current
+    const mine = b.todays.filter((t) => !t.all_members && t.assignee_ids.includes(kid.id))
+    const open = (ts: Task[]) => ts.filter((t) => !b.completionFor(t.id, kid.id) && Date.now() - (justTicked.current.get(`${t.id}:${kid.id}`) ?? 0) > 5000).length
+    const list = mine.filter((t) => inRoutine(t, routine))
+    if (mine.length > 1 && open(mine) === 0) return routine === 'evening' ? 'evening' : 'day'
+    if (list.length > 1 && open(list) === 0) return routine
+    if (list.length > 2 && open(list) === 1) return 'almost'
+    return 'tick'
+  }
+
+  function cheerOn(kid: FamilyMember, moment: Moment, subtitle: string, more: { n?: number; goal?: string } = {}) {
+    const title = cheerFor(moment, kid.name, more)
+    celebrate({ key: Date.now() + Math.random(), colour: kid.colour, title, subtitle, big: moment !== 'tick' && moment !== 'almost', say: spoken(moment) ? title : undefined })
+  }
+
+  // Goals, presents and streaks come from the stars, a moment after the tick. Only the screen that was tapped cheers.
+  const before = useRef<Record<string, { goal: boolean; presents: number; streak: number }>>({})
+  useEffect(() => {
+    for (const kid of kids) {
+      const s = rewards.byMember[kid.id]
+      if (!s) continue
+      const was = before.current[kid.id]
+      before.current[kid.id] = { goal: s.goalReady, presents: s.unopened.length, streak: s.streak }
+      if (!was || Date.now() - (lastTick.current[kid.id] ?? 0) > 10000) continue
+      if (s.streak > was.streak && streakToCheer(s.streak)) cheerOn(kid, 'streak', `${s.streak} days in a row`, { n: s.streak })
+      if (s.unopened.length > was.presents) cheerOn(kid, 'present', 'Tap the present on your list')
+      if (s.goalReady && !was.goal) cheerOn(kid, 'goal', `${s.balance} ★`, { goal: s.goal?.name })
+    }
+  }, [rewards.byMember])
+
   async function doComplete(task: Task, member: FamilyMember, from?: DOMRect) {
     setPicker(null)
     const status = await board.complete(task, member, yesterday)
@@ -65,7 +110,14 @@ export function TaskBoard({ members, onGoToParents, unlocked, requireParent }: {
     if (!status) return
     cheer()
     if (status === 'done' && task.stars > 0 && from) flyStar(from, member.id, member.colour)
-    setCelebration({
+    if (member.role === 'kid') {
+      justTicked.current.set(`${task.id}:${member.id}`, Date.now())
+      lastTick.current[member.id] = Date.now()
+      const stars = status === 'awaiting_approval' ? 'a grown-up will check it' : task.stars > 0 ? `+${task.stars} ★` : 'done'
+      cheerOn(member, momentOf(member), `${task.title} · ${stars}`)
+      return
+    }
+    celebrate({
       key: Date.now(),
       colour: member.colour,
       title: status === 'done' ? (task.stars > 0 ? `+${task.stars} ★` : 'Done!') : 'Well done!',
@@ -362,7 +414,7 @@ export function TaskBoard({ members, onGoToParents, unlocked, requireParent }: {
         </div>
       )}
 
-      {celebration && <Celebration info={celebration} onDone={clearCelebration} />}
+      {party[0] && <Celebration key={party[0].key} info={party[0]} onDone={clearCelebration} />}
 
       {starsFor && rewards.byMember[starsFor.id] && (
         <KidStars member={starsFor} info={rewards.byMember[starsFor.id]} onClose={() => setStarsFor(null)}

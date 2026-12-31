@@ -6,6 +6,7 @@ import { FamilyEditor } from './FamilyEditor'
 import { InviteParent } from './InviteParent'
 import { TaskEditor } from '../tasks/TaskEditor'
 import { useTasks } from '../tasks/useTasks'
+import { CheerSettings } from '../rewards/CheerSettings'
 import { RewardsAdmin } from '../rewards/RewardsAdmin'
 import { CalendarConnections } from '../calendar/CalendarConnections'
 import { PhotosAdmin } from './PhotosAdmin'
@@ -22,7 +23,7 @@ export function Parents({ members, familyName, onSettingsChanged }: { members: F
   const waiting = useTasks().pending.length
   const sections: Section[] = [
     { id: 'tasks', label: 'Tasks', hint: 'Routines, holidays', Icon: ListChecks, show: () => <TaskEditor members={members} /> },
-    { id: 'rewards', label: 'Stars & rewards', hint: 'Goals and surprise gifts', Icon: Gift, show: () => <RewardsAdmin members={members} /> },
+    { id: 'rewards', label: 'Stars & rewards', hint: 'Goals and surprise gifts', Icon: Gift, show: () => <><RewardsAdmin members={members} /><CheerSettings members={members} /></> },
     { id: 'family', label: 'Family', hint: 'Add people, invite a parent', Icon: Users, show: () => <><FamilyEditor members={members} /><InviteParent /></> },
     { id: 'calendars', label: 'Calendars', hint: 'Google, Outlook, iCloud', Icon: CalendarDays, show: () => <CalendarConnections members={members} /> },
     { id: 'photos', label: 'Photos', hint: 'Pictures that roll on the wall', Icon: Images, show: () => <PhotosAdmin /> },
